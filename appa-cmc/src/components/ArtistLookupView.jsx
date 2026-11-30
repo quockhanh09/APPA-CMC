@@ -43,6 +43,14 @@ const FALLBACK_STAFF_LIST = [
 
 const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
+function normalizePersonName(name) {
+  if (!name || name === 'Chưa xác định') return 'Chưa xác định'
+  let normalized = name.trim()
+  normalized = normalized.replace(/^Định\s+/i, 'Đinh ')
+  normalized = normalized.replace(/\sĐịnh\s+/i, ' Đinh ')
+  return normalized
+}
+
 // ===== THỐNG KÊ NGHỆ SĨ - Constants =====
 const TYPE_LABELS = {
   'MAN SOLO': 'Nam - Solo',
@@ -616,6 +624,255 @@ function generateCalendarCells(year, month, dailyDateRange, setDailyDateRange) {
   return cells
 }
 
+// ===== MERGED CONTACT CHART COMPONENT =====
+function MergedContactChart({ contactNotes }) {
+  // Filter state for merged contact chart
+  const [mergedFilters, setMergedFilters] = useState({
+    showContactStatus: true,
+    showContactPerson: true,
+    showContactChannel: true,
+    contactStatusCategories: { authorized: true, unauthorized: true },
+    contactPersonCategories: {},
+    contactChannelCategories: {},
+  })
+
+  // Khởi tạo bộ lọc danh mục động khi dữ liệu ghi chú load xong
+  useEffect(() => {
+    const personCounts = {}
+    contactNotes.forEach((note) => {
+      const person = normalizePersonName(note.contactPerson)
+      personCounts[person] = (personCounts[person] || 0) + 1
+    })
+    const channelCounts = {}
+    contactNotes.forEach((note) => {
+      const channel = note.channel || 'Chưa xác định'
+      channelCounts[channel] = (channelCounts[channel] || 0) + 1
+    })
+    setMergedFilters((prev) => ({
+      ...prev,
+      contactPersonCategories: Object.fromEntries(
+        Object.keys(personCounts).map((k) => [k, true])
+      ),
+      contactChannelCategories: Object.fromEntries(
+        Object.keys(channelCounts).map((k) => [k, true])
+      ),
+    }))
+  }, [contactNotes])
+
+  // Merged chart stats: Tình trạng liên hệ + Người liên hệ + Kênh liên hệ
+  const mergedStats = useMemo(() => {
+    const items = []
+    const personColorPalette = [
+      'var(--blue)', 'var(--green)', 'var(--purple)', 'var(--orange)',
+      'var(--red)', 'var(--pink)', 'var(--teal)', 'var(--indigo)',
+      'var(--cyan)', 'var(--amber)', 'var(--rose)', 'var(--emerald)'
+    ]
+    const channelColorMap = {
+      'Zalo': 'var(--blue)',
+      'Messenger': 'var(--purple)',
+      'Email': 'var(--green)',
+      'Số điện thoại': 'var(--orange)',
+      'Khác': 'var(--gray)',
+      'Chưa xác định': 'var(--gray)',
+    }
+
+    // 1. Tình trạng liên hệ
+    if (mergedFilters.showContactStatus) {
+      const counts = { authorized: 0, unauthorized: 0 }
+      contactNotes.forEach((note) => {
+        if (note.isContacted) counts.authorized += 1
+        else counts.unauthorized += 1
+      })
+      if (
+        mergedFilters.contactStatusCategories.authorized !== false &&
+        counts.authorized > 0
+      ) {
+        items.push({
+          key: 'status-authorized',
+          group: 'contactStatus',
+          label: CONTACT_STATUS_LABELS.authorized,
+          value: counts.authorized,
+          color: CONTACT_STATUS_COLORS.authorized,
+        })
+      }
+      if (
+        mergedFilters.contactStatusCategories.unauthorized !== false &&
+        counts.unauthorized > 0
+      ) {
+        items.push({
+          key: 'status-unauthorized',
+          group: 'contactStatus',
+          label: CONTACT_STATUS_LABELS.unauthorized,
+          value: counts.unauthorized,
+          color: CONTACT_STATUS_COLORS.unauthorized,
+        })
+      }
+    }
+
+    // 2. Người liên hệ
+    if (mergedFilters.showContactPerson && contactNotes.length > 0) {
+      const counts = {}
+      contactNotes.forEach((note) => {
+        const person = normalizePersonName(note.contactPerson)
+        counts[person] = (counts[person] || 0) + 1
+      })
+      let personIndex = 0
+      Object.entries(counts).forEach(([key, value]) => {
+        if (mergedFilters.contactPersonCategories[key] !== false) {
+          items.push({
+            key: `person-${key}`,
+            group: 'contactPerson',
+            label: key,
+            value,
+            color: personColorPalette[personIndex % personColorPalette.length] || 'var(--teal)',
+          })
+          personIndex += 1
+        }
+      })
+    }
+
+    // 3. Kênh liên hệ
+    if (mergedFilters.showContactChannel && contactNotes.length > 0) {
+      const counts = {}
+      contactNotes.forEach((note) => {
+        const channel = note.channel || 'Chưa xác định'
+        counts[channel] = (counts[channel] || 0) + 1
+      })
+      Object.entries(counts).forEach(([key, value]) => {
+        if (mergedFilters.contactChannelCategories[key] !== false) {
+          items.push({
+            key: `channel-${key}`,
+            group: 'contactChannel',
+            label: key,
+            value,
+            color: channelColorMap[key] || 'var(--teal)',
+          })
+        }
+      })
+    }
+
+    return items.sort((a, b) => b.value - a.value)
+  }, [contactNotes, mergedFilters])
+
+  const mergedTotal = useMemo(() => contactNotes.length, [contactNotes])
+
+  if (contactNotes.length === 0) return null
+
+  return (
+    <div className="chart-card">
+      <div className="chart-header">
+        <h3>
+          <UserCheck size={20} style={{ marginRight: '8px', verticalAlign: 'middle', color: 'var(--blue)' }} />
+          2. Thống kê liên hệ (Ủy quyền, Người liên hệ, Kênh)
+        </h3>
+        <p className="chart-desc">
+          Gộp 3 biểu đồ: Tình trạng ủy quyền, Người liên hệ & Kênh liên hệ. Tích chọn danh mục để lọc dữ liệu trên biểu đồ tròn.
+        </p>
+        <div className="chart-filters" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '8px', alignItems: 'center' }}>
+          {/* Group toggles */}
+          <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginBottom: '6px' }}>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: 'var(--text-h)' }}>
+              <input
+                type="checkbox"
+                checked={mergedFilters.showContactStatus}
+                onChange={(e) => setMergedFilters(prev => ({ ...prev, showContactStatus: e.target.checked }))}
+                style={{ width: '16px', height: '16px', accentColor: 'var(--blue)' }}
+              />
+              Tình trạng liên hệ
+            </label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: 'var(--text-h)' }}>
+              <input
+                type="checkbox"
+                checked={mergedFilters.showContactPerson}
+                onChange={(e) => setMergedFilters(prev => ({ ...prev, showContactPerson: e.target.checked }))}
+                style={{ width: '16px', height: '16px', accentColor: 'var(--purple)' }}
+              />
+              Người liên hệ
+            </label>
+            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: 'var(--text-h)' }}>
+              <input
+                type="checkbox"
+                checked={mergedFilters.showContactChannel}
+                onChange={(e) => setMergedFilters(prev => ({ ...prev, showContactChannel: e.target.checked }))}
+                style={{ width: '16px', height: '16px', accentColor: 'var(--green)' }}
+              />
+              Kênh liên hệ
+            </label>
+          </div>
+
+          {/* Sub-category: Tình trạng liên hệ */}
+          {mergedFilters.showContactStatus && (
+            <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginBottom: '6px', fontSize: '13px' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-h)' }}>
+                <input
+                  type="checkbox"
+                  checked={mergedFilters.contactStatusCategories.authorized !== false}
+                  onChange={(e) => setMergedFilters(prev => ({ ...prev, contactStatusCategories: { ...prev.contactStatusCategories, authorized: e.target.checked } }))}
+                  style={{ width: '16px', height: '16px', accentColor: 'var(--green)' }}
+                />
+                ✅ {CONTACT_STATUS_LABELS.authorized}
+              </label>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-h)' }}>
+                <input
+                  type="checkbox"
+                  checked={mergedFilters.contactStatusCategories.unauthorized !== false}
+                  onChange={(e) => setMergedFilters(prev => ({ ...prev, contactStatusCategories: { ...prev.contactStatusCategories, unauthorized: e.target.checked } }))}
+                  style={{ width: '16px', height: '16px', accentColor: 'var(--orange)' }}
+                />
+                ❌ {CONTACT_STATUS_LABELS.unauthorized}
+              </label>
+            </div>
+          )}
+
+          {/* Sub-category: Người liên hệ */}
+          {mergedFilters.showContactPerson && contactNotes.length > 0 && (
+            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '6px', fontSize: '13px' }}>
+              {Object.keys(mergedFilters.contactPersonCategories).map((person) => (
+                <label key={person} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-h)', whiteSpace: 'nowrap' }}>
+                  <input
+                    type="checkbox"
+                    checked={mergedFilters.contactPersonCategories[person] !== false}
+                    onChange={(e) => setMergedFilters(prev => ({ ...prev, contactPersonCategories: { ...prev.contactPersonCategories, [person]: e.target.checked } }))}
+                    style={{ width: '16px', height: '16px', accentColor: 'var(--blue)' }}
+                  />
+                  {person}
+                </label>
+              ))}
+            </div>
+          )}
+
+          {/* Sub-category: Kênh liên hệ */}
+          {mergedFilters.showContactChannel && contactNotes.length > 0 && (
+            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '6px', fontSize: '13px' }}>
+              {Object.keys(mergedFilters.contactChannelCategories).map((channel) => (
+                <label key={channel} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-h)', whiteSpace: 'nowrap' }}>
+                  <input
+                    type="checkbox"
+                    checked={mergedFilters.contactChannelCategories[channel] !== false}
+                    onChange={(e) => setMergedFilters(prev => ({ ...prev, contactChannelCategories: { ...prev.contactChannelCategories, [channel]: e.target.checked } }))}
+                    style={{ width: '16px', height: '16px', accentColor: 'var(--blue)' }}
+                  />
+                  {channel}
+                </label>
+              ))}
+            </div>
+          )}
+
+          <span style={{ fontSize: '12px', color: 'var(--text)', marginLeft: '10px', fontWeight: 600 }}>
+            📊 Tổng: <strong>{mergedTotal}</strong>
+          </span>
+        </div>
+      </div>
+      <div className="chart-content">
+        <div className="chart-visual">
+          <DonutChart data={mergedStats} total={mergedTotal} size={220} holeSize={140} />
+        </div>
+        <Legend items={mergedStats} total={mergedTotal} columns={3} />
+      </div>
+    </div>
+  )
+}
+
 // ===== THỐNG KÊ NGHỆ SĨ COMPONENT =====
 function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
   // Filter state for chart 1
@@ -627,11 +884,38 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
     other: true,
   })
 
-  // Filter state for chart 2
-  const [contactFilters, setContactFilters] = useState({
-    authorized: true,
-    unauthorized: true,
+  // Filter state for merged contact chart
+  const [mergedFilters, setMergedFilters] = useState({
+    showContactStatus: true,
+    showContactPerson: true,
+    showContactChannel: true,
+    contactStatusCategories: { authorized: true, unauthorized: true },
+    contactPersonCategories: {},
+    contactChannelCategories: {},
   })
+
+  // Khởi tạo bộ lọc danh mục động khi dữ liệu ghi chú load xong
+  useEffect(() => {
+    const personCounts = {}
+    contactNotes.forEach((note) => {
+      const person = normalizePersonName(note.contactPerson)
+      personCounts[person] = (personCounts[person] || 0) + 1
+    })
+    const channelCounts = {}
+    contactNotes.forEach((note) => {
+      const channel = note.channel || 'Chưa xác định'
+      channelCounts[channel] = (channelCounts[channel] || 0) + 1
+    })
+    setMergedFilters((prev) => ({
+      ...prev,
+      contactPersonCategories: Object.fromEntries(
+        Object.keys(personCounts).map((k) => [k, true])
+      ),
+      contactChannelCategories: Object.fromEntries(
+        Object.keys(channelCounts).map((k) => [k, true])
+      ),
+    }))
+  }, [contactNotes])
 
   const artistTypeStats = useMemo(() => {
     const counts = {}
@@ -671,9 +955,9 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
 
   const artistTypeTotal = useMemo(() => artistTypeStats.reduce((sum, item) => sum + item.value, 0), [artistTypeStats])
 
-  const contactStatusStats = useMemo(() => {
+  // Raw contact status counts (stat cards, không bị ảnh hưởng bởi bộ lọc biểu đồ)
+  const rawContactStatusCounts = useMemo(() => {
     const counts = { authorized: 0, unauthorized: 0 }
-
     contactNotes.forEach((note) => {
       if (note.isContacted) {
         counts.authorized += 1
@@ -681,69 +965,17 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
         counts.unauthorized += 1
       }
     })
+    return counts
+  }, [contactNotes])
 
-    const result = []
-    
-    if (contactFilters.authorized) {
-      result.push({ key: 'authorized', label: CONTACT_STATUS_LABELS.authorized, value: counts.authorized, color: CONTACT_STATUS_COLORS.authorized })
-    }
-    if (contactFilters.unauthorized) {
-      result.push({ key: 'unauthorized', label: CONTACT_STATUS_LABELS.unauthorized, value: counts.unauthorized, color: CONTACT_STATUS_COLORS.unauthorized })
-    }
-
-    return result
-  }, [contactNotes, contactFilters])
-
-  const contactStatusTotal = useMemo(() => contactNotes.length, [contactNotes])
-
-  // Total for donut chart (only authorized + unauthorized that are filtered)
-  const contactStatusChartTotal = useMemo(() => 
-    contactStatusStats.reduce((sum, item) => sum + item.value, 0), 
-    [contactStatusStats]
-  )
-
-  // Chart 3: Contact Person Stats
-  const contactPersonStats = useMemo(() => {
-    const normalizePersonName = (name) => {
-      if (!name || name === 'Chưa xác định') return 'Chưa xác định'
-      let normalized = name.trim()
-      normalized = normalized.replace(/^Định\s+/i, 'Đinh ')
-      normalized = normalized.replace(/\sĐịnh\s+/i, ' Đinh ')
-      return normalized
-    }
-
-    const counts = {}
-    contactNotes.forEach((note) => {
-      const person = normalizePersonName(note.contactPerson)
-      counts[person] = (counts[person] || 0) + 1
-    })
-
-    const colorPalette = [
-      'var(--blue)', 'var(--green)', 'var(--purple)', 'var(--orange)', 
+  // Merged chart stats: Tình trạng liên hệ + Người liên hệ + Kênh liên hệ
+  const mergedStats = useMemo(() => {
+    const items = []
+    const personColorPalette = [
+      'var(--blue)', 'var(--green)', 'var(--purple)', 'var(--orange)',
       'var(--red)', 'var(--pink)', 'var(--teal)', 'var(--indigo)',
       'var(--cyan)', 'var(--amber)', 'var(--rose)', 'var(--emerald)'
     ]
-
-    return Object.entries(counts)
-      .map(([key, value], index) => ({
-        key,
-        label: key,
-        value,
-        color: colorPalette[index % colorPalette.length],
-      }))
-      .sort((a, b) => b.value - a.value)
-  }, [contactNotes])
-
-  const contactPersonTotal = useMemo(() => contactNotes.length, [contactNotes])
-
-  // Chart 4: Contact Channel Stats
-  const contactChannelStats = useMemo(() => {
-    const counts = {}
-    contactNotes.forEach((note) => {
-      const channel = note.channel || 'Chưa xác định'
-      counts[channel] = (counts[channel] || 0) + 1
-    })
-
     const channelColorMap = {
       'Zalo': 'var(--blue)',
       'Messenger': 'var(--purple)',
@@ -753,17 +985,87 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
       'Chưa xác định': 'var(--gray)',
     }
 
-    return Object.entries(counts)
-      .map(([key, value]) => ({
-        key,
-        label: key,
-        value,
-        color: channelColorMap[key] || 'var(--teal)',
-      }))
-      .sort((a, b) => b.value - a.value)
-  }, [contactNotes])
+    // 1. Tình trạng liên hệ
+    if (mergedFilters.showContactStatus) {
+      const counts = { authorized: 0, unauthorized: 0 }
+      contactNotes.forEach((note) => {
+        if (note.isContacted) counts.authorized += 1
+        else counts.unauthorized += 1
+      })
+      if (
+        mergedFilters.contactStatusCategories.authorized !== false &&
+        counts.authorized > 0
+      ) {
+        items.push({
+          key: 'status-authorized',
+          group: 'contactStatus',
+          label: CONTACT_STATUS_LABELS.authorized,
+          value: counts.authorized,
+          color: CONTACT_STATUS_COLORS.authorized,
+        })
+      }
+      if (
+        mergedFilters.contactStatusCategories.unauthorized !== false &&
+        counts.unauthorized > 0
+      ) {
+        items.push({
+          key: 'status-unauthorized',
+          group: 'contactStatus',
+          label: CONTACT_STATUS_LABELS.unauthorized,
+          value: counts.unauthorized,
+          color: CONTACT_STATUS_COLORS.unauthorized,
+        })
+      }
+    }
 
-  const contactChannelTotal = useMemo(() => contactNotes.length, [contactNotes])
+    // 2. Người liên hệ
+    if (mergedFilters.showContactPerson && contactNotes.length > 0) {
+      const counts = {}
+      contactNotes.forEach((note) => {
+        const person = normalizePersonName(note.contactPerson)
+        counts[person] = (counts[person] || 0) + 1
+      })
+      let personIndex = 0
+      Object.entries(counts).forEach(([key, value]) => {
+        if (mergedFilters.contactPersonCategories[key] !== false) {
+          items.push({
+            key: `person-${key}`,
+            group: 'contactPerson',
+            label: key,
+            value,
+            color: personColorPalette[personIndex % personColorPalette.length] || 'var(--teal)',
+          })
+          personIndex += 1
+        }
+      })
+    }
+
+    // 3. Kênh liên hệ
+    if (mergedFilters.showContactChannel && contactNotes.length > 0) {
+      const counts = {}
+      contactNotes.forEach((note) => {
+        const channel = note.channel || 'Chưa xác định'
+        counts[channel] = (counts[channel] || 0) + 1
+      })
+      Object.entries(counts).forEach(([key, value]) => {
+        if (mergedFilters.contactChannelCategories[key] !== false) {
+          items.push({
+            key: `channel-${key}`,
+            group: 'contactChannel',
+            label: key,
+            value,
+            color: channelColorMap[key] || 'var(--teal)',
+          })
+        }
+      })
+    }
+
+    return items.sort((a, b) => b.value - a.value)
+  }, [contactNotes, mergedFilters])
+
+  const mergedTotal = useMemo(() => contactNotes.length, [contactNotes])
+
+
 
   // Chart 5: Daily Contact Notes Stats (Bar Chart with Date Range Picker)
   const [dailyDateRange, setDailyDateRange] = useState({ start: '', end: '' })
@@ -863,19 +1165,19 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
         <StatsCard
           icon={UserCheck}
           label="Đã ủy quyền"
-          value={contactStatusStats.find((s) => s.key === 'authorized')?.value || 0}
+          value={rawContactStatusCounts.authorized}
           tone="green"
         />
         <StatsCard
           icon={UserX}
           label="Chưa ủy quyền"
-          value={contactStatusStats.find((s) => s.key === 'unauthorized')?.value || 0}
+          value={rawContactStatusCounts.unauthorized}
           tone="orange"
         />
         <StatsCard
           icon={BarChart}
           label="Tổng ghi chú liên hệ"
-          value={contactStatusTotal}
+          value={contactNotes.length}
           tone="blue"
         />
       </section>
@@ -949,85 +1251,114 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
         <div className="chart-card">
           <div className="chart-header">
             <h3>
-              <UserCheck size={20} style={{ marginRight: '8px', verticalAlign: 'middle', color: 'var(--green)' }} />
-              2. Thống kê tình trạng liên hệ (Ủy quyền)
+              <UserCheck size={20} style={{ marginRight: '8px', verticalAlign: 'middle', color: 'var(--blue)' }} />
+              2. Thống kê liên hệ (Ủy quyền, Người liên hệ, Kênh)
             </h3>
             <p className="chart-desc">
-              Dữ liệu lấy từ tab "Tình trạng liên hệ" - trường "Trạng thái ủy quyền"
+              Gộp 3 biểu đồ: Tình trạng ủy quyền, Người liên hệ & Kênh liên hệ. Tích chọn danh mục để lọc dữ liệu trên biểu đồ tròn.
             </p>
-            <div className="chart-filters" style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', marginTop: '8px', alignItems: 'center' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13px', color: 'var(--text-h)' }}>
-                <input
-                  type="checkbox"
-                  checked={contactFilters.authorized}
-                  onChange={(e) => setContactFilters(prev => ({ ...prev, authorized: e.target.checked }))}
-                  style={{ width: '16px', height: '16px', accentColor: 'var(--green)' }}
-                />
-                ✅ Đã ủy quyền
-              </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13px', color: 'var(--text-h)' }}>
-                <input
-                  type="checkbox"
-                  checked={contactFilters.unauthorized}
-                  onChange={(e) => setContactFilters(prev => ({ ...prev, unauthorized: e.target.checked }))}
-                  style={{ width: '16px', height: '16px', accentColor: 'var(--orange)' }}
-                />
-                ❌ Chưa ủy quyền
-              </label>
-              <span style={{ fontSize: '12px', color: 'var(--text)', marginLeft: '8px' }}>
-                📊 Tổng Đang liên hệ: <strong>{contactStatusTotal}</strong>
+            <div className="chart-filters" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '8px', alignItems: 'center' }}>
+              {/* Group toggles */}
+              <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginBottom: '6px' }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: 'var(--text-h)' }}>
+                  <input
+                    type="checkbox"
+                    checked={mergedFilters.showContactStatus}
+                    onChange={(e) => setMergedFilters(prev => ({ ...prev, showContactStatus: e.target.checked }))}
+                    style={{ width: '16px', height: '16px', accentColor: 'var(--blue)' }}
+                  />
+                  Tình trạng liên hệ
+                </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: 'var(--text-h)' }}>
+                  <input
+                    type="checkbox"
+                    checked={mergedFilters.showContactPerson}
+                    onChange={(e) => setMergedFilters(prev => ({ ...prev, showContactPerson: e.target.checked }))}
+                    style={{ width: '16px', height: '16px', accentColor: 'var(--purple)' }}
+                  />
+                  Người liên hệ
+                </label>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: 'var(--text-h)' }}>
+                  <input
+                    type="checkbox"
+                    checked={mergedFilters.showContactChannel}
+                    onChange={(e) => setMergedFilters(prev => ({ ...prev, showContactChannel: e.target.checked }))}
+                    style={{ width: '16px', height: '16px', accentColor: 'var(--green)' }}
+                  />
+                  Kênh liên hệ
+                </label>
+              </div>
+
+              {/* Sub-category: Tình trạng liên hệ */}
+              {mergedFilters.showContactStatus && (
+                <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginBottom: '6px', fontSize: '13px' }}>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-h)' }}>
+                    <input
+                      type="checkbox"
+                      checked={mergedFilters.contactStatusCategories.authorized !== false}
+                      onChange={(e) => setMergedFilters(prev => ({ ...prev, contactStatusCategories: { ...prev.contactStatusCategories, authorized: e.target.checked } }))}
+                      style={{ width: '16px', height: '16px', accentColor: 'var(--green)' }}
+                    />
+                    ✅ {CONTACT_STATUS_LABELS.authorized}
+                  </label>
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-h)' }}>
+                    <input
+                      type="checkbox"
+                      checked={mergedFilters.contactStatusCategories.unauthorized !== false}
+                      onChange={(e) => setMergedFilters(prev => ({ ...prev, contactStatusCategories: { ...prev.contactStatusCategories, unauthorized: e.target.checked } }))}
+                      style={{ width: '16px', height: '16px', accentColor: 'var(--orange)' }}
+                    />
+                    ❌ {CONTACT_STATUS_LABELS.unauthorized}
+                  </label>
+                </div>
+              )}
+
+              {/* Sub-category: Người liên hệ */}
+              {mergedFilters.showContactPerson && contactNotes.length > 0 && (
+                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '6px', fontSize: '13px' }}>
+                  {Object.keys(mergedFilters.contactPersonCategories).map((person) => (
+                    <label key={person} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-h)', whiteSpace: 'nowrap' }}>
+                      <input
+                        type="checkbox"
+                        checked={mergedFilters.contactPersonCategories[person] !== false}
+                        onChange={(e) => setMergedFilters(prev => ({ ...prev, contactPersonCategories: { ...prev.contactPersonCategories, [person]: e.target.checked } }))}
+                        style={{ width: '16px', height: '16px', accentColor: 'var(--blue)' }}
+                      />
+                      {person}
+                    </label>
+                  ))}
+                </div>
+              )}
+
+              {/* Sub-category: Kênh liên hệ */}
+              {mergedFilters.showContactChannel && contactNotes.length > 0 && (
+                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '6px', fontSize: '13px' }}>
+                  {Object.keys(mergedFilters.contactChannelCategories).map((channel) => (
+                    <label key={channel} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-h)', whiteSpace: 'nowrap' }}>
+                      <input
+                        type="checkbox"
+                        checked={mergedFilters.contactChannelCategories[channel] !== false}
+                        onChange={(e) => setMergedFilters(prev => ({ ...prev, contactChannelCategories: { ...prev.contactChannelCategories, [channel]: e.target.checked } }))}
+                        style={{ width: '16px', height: '16px', accentColor: 'var(--blue)' }}
+                      />
+                      {channel}
+                    </label>
+                  ))}
+                </div>
+              )}
+
+              <span style={{ fontSize: '12px', color: 'var(--text)', marginLeft: '10px', fontWeight: 600 }}>
+                📊 Tổng: <strong>{mergedTotal}</strong>
               </span>
             </div>
           </div>
           <div className="chart-content">
             <div className="chart-visual">
-              <DonutChart data={contactStatusStats} total={contactStatusChartTotal} size={200} holeSize={120} />
+              <DonutChart data={mergedStats} total={mergedTotal} size={220} holeSize={140} />
             </div>
-            <Legend items={contactStatusStats} total={contactStatusChartTotal} columns={3} />
+            <Legend items={mergedStats} total={mergedTotal} columns={3} />
           </div>
         </div>
-
-        {/* Chart 3: Contact Person Stats */}
-        {contactNotes.length > 0 && (
-          <div className="chart-card">
-            <div className="chart-header">
-              <h3>
-                <UserCheck size={20} style={{ marginRight: '8px', verticalAlign: 'middle', color: 'var(--blue)' }} />
-                3. Thống kê theo Người liên hệ
-              </h3>
-              <p className="chart-desc">
-                Số lượng ghi chú liên hệ mỗi người phụ trách
-              </p>
-            </div>
-            <div className="chart-content">
-              <div className="chart-visual">
-                <DonutChart data={contactPersonStats} total={contactPersonTotal} size={200} holeSize={120} />
-              </div>
-              <Legend items={contactPersonStats} total={contactPersonTotal} columns={3} />
-            </div>
-          </div>
-        )}
-
-        {/* Chart 4: Contact Channel Stats */}
-        {contactNotes.length > 0 && (
-          <div className="chart-card">
-            <div className="chart-header">
-              <h3>
-                <UserCheck size={20} style={{ marginRight: '8px', verticalAlign: 'middle', color: 'var(--purple)' }} />
-                4. Thống kê theo Kênh liên hệ
-              </h3>
-              <p className="chart-desc">
-                Số lượng ghi chú liên hệ theo từng kênh (Zalo, Messenger, Email, SĐT, Khác)
-              </p>
-            </div>
-            <div className="chart-content">
-              <div className="chart-visual">
-                <DonutChart data={contactChannelStats} total={contactChannelTotal} size={200} holeSize={120} />
-              </div>
-              <Legend items={contactChannelStats} total={contactChannelTotal} columns={3} />
-            </div>
-          </div>
-        )}
 
         {/* Chart 5: Daily Contact Notes Stats (Bar Chart) */}
         {contactNotes.length > 0 && (
