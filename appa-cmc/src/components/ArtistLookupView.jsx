@@ -82,6 +82,25 @@ const CONTACT_STATUS_LABELS = {
   unauthorized: 'Chưa ủy quyền',
 }
 
+const CHANNEL_COLORS = {
+  'Số điện thoại': 'var(--orange)',
+  'Email': 'var(--green)',
+  'Zalo': 'var(--blue)',
+  'Messenger': 'var(--purple)',
+  'Khác': 'var(--teal)',
+  'Chưa xác định': 'var(--gray)',
+}
+
+const FALLBACK_CHANNEL_PALETTE = [
+  'var(--blue)',
+  'var(--green)',
+  'var(--orange)',
+  'var(--purple)',
+  'var(--teal)',
+  'var(--pink)',
+  'var(--red)',
+]
+
 // ===== Chart Components =====
 function DonutChart({ data, total, size = 120, holeSize = 76 }) {
   if (total === 0) {
@@ -132,14 +151,14 @@ function Legend({ items, total, columns = 3 }) {
   )
 }
 
-function BarChartComponent({
+function DailyContactBarChart({
   data,
   maxValue,
-  height = 340,
-  color = '#1f77b4',
+  height = 360,
+  color = '#2563eb',
   formatLabel,
   title,
-  yAxisLabel = 'Số lượng ghi chú (Đơn)',
+  yAxisLabel = 'Số lượt liên hệ (Đơn)',
   xAxisLabel = 'Ngày'
 }) {
   const [hoveredIndex, setHoveredIndex] = useState(-1)
@@ -150,23 +169,23 @@ function BarChartComponent({
         className="bar-chart-empty"
         style={{
           height,
-          background: '#1e2229',
-          borderRadius: 8,
+          background: '#ffffff',
+          border: '1px solid #e5e7eb',
+          borderRadius: 10,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: '#888'
+          color: '#6b7280'
         }}
       >
-        <span>Không có dữ liệu trong khoảng thời gian đã chọn</span>
+        <span>Không có dữ liệu liên hệ trong khoảng thời gian đã chọn</span>
       </div>
     )
   }
 
-  // Tính mốc trục Y đẹp (chia hết cho 5 bước và làm tròn lên bội của 10)
-  const rawMax = Math.ceil(maxValue / 10) * 10
+  const rawMax = Math.max(maxValue, 5)
   const ySteps = 5
-  const stepSize = Math.max(2, Math.ceil(rawMax / ySteps / 2) * 2)
+  const stepSize = Math.max(1, Math.ceil(rawMax / ySteps))
   const yMax = stepSize * ySteps
 
   const formattedData = data.map((item) => ({
@@ -175,40 +194,54 @@ function BarChartComponent({
     barHeight: yMax > 0 ? (item.value / yMax) * 100 : 0,
   }))
 
+  const useCompactDateLabel = formattedData.length > 14
+
   return (
     <div
-      className="bar-chart-dark"
       style={{
-        height,
-        background: '#1e2229',
-        borderRadius: 8,
-        padding: '16px 20px 14px 20px',
+        background: '#ffffff',
+        border: '1px solid #e5e7eb',
+        borderRadius: 10,
+        padding: '18px 20px 16px 20px',
         display: 'flex',
         flexDirection: 'column',
         position: 'relative',
         fontFamily: 'inherit',
-        color: '#e0e0e0',
+        color: '#111827',
         boxSizing: 'border-box',
         overflow: 'visible'
       }}
     >
-      {/* Header tiêu đề biểu đồ (nằm riêng phía trên, không đè lên cột) */}
-      {title && (
-        <div
-          style={{
-            fontSize: '14px',
-            fontWeight: 600,
-            color: '#ffffff',
-            marginBottom: '26px',
-            paddingLeft: '4px'
-          }}
-        >
-          {title}
-        </div>
-      )}
+      {/* Header tiêu đề biểu đồ trên nền trắng */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '12px',
+          flexWrap: 'wrap',
+          marginBottom: '26px',
+          paddingLeft: '4px'
+        }}
+      >
+        {title && (
+          <div
+            style={{
+              fontSize: '14px',
+              fontWeight: 700,
+              color: '#111827'
+            }}
+          >
+            {title}
+          </div>
+        )}
+        <span style={{ fontSize: '12px', color: '#4b5563' }}>
+          Di chuột vào từng cột để xem danh sách người liên hệ trong ngày
+        </span>
+      </div>
 
       {/* Thân biểu đồ chính */}
-      <div style={{ flex: 1, display: 'flex', minHeight: 0, position: 'relative' }}>
+      <div style={{ height, display: 'flex', minHeight: 0, position: 'relative' }}>
         {/* Nhãn trục Y xoay dọc */}
         <div
           style={{
@@ -223,9 +256,10 @@ function BarChartComponent({
             style={{
               transform: 'rotate(-90deg)',
               fontSize: '11px',
-              color: '#9ca3af',
+              color: '#4b5563',
+              fontWeight: 600,
               whiteSpace: 'nowrap',
-              letterSpacing: '0.4px'
+              letterSpacing: '0.3px'
             }}
           >
             {yAxisLabel}
@@ -237,7 +271,7 @@ function BarChartComponent({
           style={{
             width: '36px',
             position: 'relative',
-            marginBottom: '48px',
+            marginBottom: '52px',
             flexShrink: 0
           }}
         >
@@ -253,7 +287,8 @@ function BarChartComponent({
                   bottom: `${bottomPercent}%`,
                   transform: 'translateY(50%)',
                   fontSize: '11px',
-                  color: '#9ca3af',
+                  color: '#374151',
+                  fontWeight: 500,
                   whiteSpace: 'nowrap'
                 }}
               >
@@ -278,16 +313,16 @@ function BarChartComponent({
             style={{
               flex: 1,
               position: 'relative',
-              borderLeft: '1px solid #2d333b',
-              borderBottom: '1px solid #3b424d',
+              borderLeft: '1px solid #d1d5db',
+              borderBottom: '1px solid #9ca3af',
               display: 'flex',
               alignItems: 'flex-end',
               justifyContent: 'space-around',
-              padding: '0 12px',
-              gap: Math.max(4, Math.min(20, Math.floor(240 / formattedData.length)))
+              padding: '0 8px',
+              gap: formattedData.length > 20 ? '2px' : '6px'
             }}
           >
-            {/* Đường kẻ ngang gridlines khớp chính xác % từ đáy lên */}
+            {/* Đường kẻ ngang gridlines */}
             {Array.from({ length: ySteps }, (_, idx) => {
               const stepIdx = idx + 1
               const bottomPercent = (stepIdx / ySteps) * 100
@@ -299,7 +334,7 @@ function BarChartComponent({
                     left: 0,
                     right: 0,
                     bottom: `${bottomPercent}%`,
-                    borderTop: '1px dashed #2d333b',
+                    borderTop: '1px dashed #e5e7eb',
                     pointerEvents: 'none',
                     zIndex: 1
                   }}
@@ -307,130 +342,160 @@ function BarChartComponent({
               )
             })}
 
-            {/* Các cột dữ liệu (căn đáy bằng justifyContent: 'flex-end') */}
-            {formattedData.map((item, index) => (
-              <div
-                key={item.key}
-                style={{
-                  flex: 1,
-                  height: '100%',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'flex-end',
-                  alignItems: 'center',
-                  position: 'relative',
-                  zIndex: 2,
-                  minWidth: 0
-                }}
-              >
-                {/* Thanh cột mọc từ đáy lên */}
+            {/* Các cột dữ liệu theo từng ngày */}
+            {formattedData.map((item, index) => {
+              const isHighlighted = hoveredIndex === index
+
+              return (
                 <div
+                  key={item.key}
                   style={{
-                    width: '100%',
-                    maxWidth: '42px',
-                    height: `${item.barHeight}%`,
-                    minHeight: item.value > 0 ? '4px' : 0,
-                    background: hoveredIndex === index ? '#3b82f6' : color,
-                    borderRadius: '4px 4px 0 0',
+                    flex: 1,
+                    height: '100%',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'flex-end',
+                    alignItems: 'center',
                     position: 'relative',
-                    transition: 'height 0.25s ease, background 0.15s ease',
+                    zIndex: isHighlighted ? 15 : 2,
+                    minWidth: 0,
                     cursor: 'pointer'
                   }}
                   onMouseEnter={() => setHoveredIndex(index)}
                   onMouseLeave={() => setHoveredIndex(-1)}
                 >
-                  {/* Nhãn số lượng trên đỉnh cột */}
+                  {/* Thanh cột mọc từ đáy lên */}
                   <div
                     style={{
-                      position: 'absolute',
-                      bottom: '100%',
-                      left: '50%',
-                      transform: 'translateX(-50%)',
-                      marginBottom: '5px',
-                      padding: '2px 6px',
-                      background: '#262b34',
-                      border: '1px solid #374151',
-                      borderRadius: '4px',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      color: '#ffffff',
-                      whiteSpace: 'nowrap',
-                      boxShadow: '0 2px 6px rgba(0,0,0,0.35)',
-                      zIndex: 10
+                      width: '100%',
+                      maxWidth: formattedData.length > 20 ? '22px' : '40px',
+                      height: `${item.barHeight}%`,
+                      minHeight: item.value > 0 ? '4px' : 0,
+                      background: isHighlighted ? '#1d4ed8' : color,
+                      borderRadius: '4px 4px 0 0',
+                      position: 'relative',
+                      transition: 'height 0.25s ease, background 0.15s ease'
                     }}
                   >
-                    {item.value}
-                  </div>
+                    {/* Nhãn số lượng trên đỉnh cột */}
+                    {(item.value > 0 || formattedData.length <= 14) && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          bottom: '100%',
+                          left: '50%',
+                          transform: 'translateX(-50%)',
+                          marginBottom: '4px',
+                          padding: '1px 5px',
+                          background: '#f9fafb',
+                          border: '1px solid #d1d5db',
+                          borderRadius: '4px',
+                          fontSize: '10px',
+                          fontWeight: 700,
+                          color: '#111827',
+                          whiteSpace: 'nowrap',
+                          boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+                          zIndex: 10
+                        }}
+                      >
+                        {item.value}
+                      </div>
+                    )}
 
-                  {/* Tooltip chi tiết khi hover */}
-                  {hoveredIndex === index && (
-                    <div
-                      style={{
-                        position: 'absolute',
-                        bottom: 'calc(100% + 32px)',
-                        left: '50%',
-                        transform: 'translateX(-50%)',
-                        padding: '6px 10px',
-                        background: '#111827',
-                        border: '1px solid #374151',
-                        borderRadius: '6px',
-                        fontSize: '11px',
-                        color: '#fff',
-                        whiteSpace: 'nowrap',
-                        boxShadow: '0 6px 18px rgba(0,0,0,0.5)',
-                        zIndex: 30,
-                        pointerEvents: 'none'
-                      }}
-                    >
-                      <div style={{ color: '#9ca3af', fontSize: '10px', marginBottom: '2px' }}>
-                        Ngày {item.formattedLabel}
+                    {/* Tooltip chi tiết người liên hệ trong ngày khi hover */}
+                    {hoveredIndex === index && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          bottom: 'calc(100% + 28px)',
+                          left: '50%',
+                          transform: 'translateX(-50%)',
+                          minWidth: '210px',
+                          maxWidth: '280px',
+                          padding: '8px 12px',
+                          background: '#ffffff',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '8px',
+                          fontSize: '11px',
+                          color: '#111827',
+                          boxShadow: '0 8px 22px rgba(15, 23, 42, 0.16)',
+                          zIndex: 40,
+                          pointerEvents: 'none'
+                        }}
+                      >
+                        <div style={{ color: '#4b5563', fontSize: '10px', fontWeight: 600, marginBottom: '2px' }}>
+                          Ngày {item.formattedLabel}
+                        </div>
+                        <div style={{ fontWeight: 700, color: '#1d4ed8', marginBottom: '6px' }}>
+                          {item.value} lượt liên hệ
+                        </div>
+                        {item.people && item.people.length > 0 ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', borderTop: '1px solid #f1f5f9', paddingTop: '5px' }}>
+                            {item.people.map((p) => (
+                              <div key={p.name} style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', color: '#1f2937' }}>
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  • {p.name}
+                                </span>
+                                <strong style={{ color: '#111827' }}>{p.count}</strong>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div style={{ color: '#6b7280', fontStyle: 'italic' }}>Không có người liên hệ</div>
+                        )}
                       </div>
-                      <div style={{ fontWeight: 600 }}>
-                        {item.value} ghi chú
-                      </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
 
-          {/* Hàng nhãn ngày trục X nằm ngay dưới đường đáy biểu đồ */}
+          {/* Hàng nhãn từng ngày liên tục trên trục X */}
           <div
             style={{
-              height: '48px',
+              height: '52px',
               display: 'flex',
               justifyContent: 'space-around',
               alignItems: 'flex-start',
-              padding: '8px 12px 0 12px',
-              gap: Math.max(4, Math.min(20, Math.floor(240 / formattedData.length)))
+              padding: '8px 8px 0 8px',
+              gap: formattedData.length > 20 ? '2px' : '6px'
             }}
           >
-            {formattedData.map((item) => (
-              <div
-                key={`label-${item.key}`}
-                style={{
-                  flex: 1,
-                  display: 'flex',
-                  justifyContent: 'center',
-                  minWidth: 0
-                }}
-              >
-                <span
+            {formattedData.map((item, index) => {
+              const shortLabel = useCompactDateLabel
+                ? item.formattedLabel.slice(0, 5)
+                : item.formattedLabel
+              const isHighlighted = hoveredIndex === index
+
+              return (
+                <div
+                  key={`label-${item.key}`}
+                  title={`${item.formattedLabel}: ${item.value} lượt liên hệ`}
                   style={{
-                    fontSize: '10px',
-                    color: '#9ca3af',
-                    whiteSpace: 'nowrap',
-                    transform: 'rotate(-30deg)',
-                    transformOrigin: 'top right',
-                    display: 'inline-block',
-                    marginTop: '2px'
+                    flex: 1,
+                    display: 'flex',
+                    justifyContent: 'center',
+                    minWidth: 0
                   }}
                 >
-                  {item.formattedLabel}
-                </span>
-              </div>
-            ))}
+                  <span
+                    style={{
+                      fontSize: formattedData.length > 22 ? '9px' : '10px',
+                      color: isHighlighted ? '#1d4ed8' : '#374151',
+                      fontWeight: isHighlighted ? 700 : 500,
+                      whiteSpace: 'nowrap',
+                      transform: 'rotate(-40deg)',
+                      transformOrigin: 'top right',
+                      display: 'inline-block',
+                      marginTop: '2px'
+                    }}
+                  >
+                    {shortLabel}
+                  </span>
+                </div>
+              )
+            })}
           </div>
         </div>
       </div>
@@ -440,7 +505,8 @@ function BarChartComponent({
         style={{
           textAlign: 'right',
           fontSize: '11px',
-          color: '#9ca3af',
+          color: '#4b5563',
+          fontWeight: 600,
           marginTop: '2px'
         }}
       >
@@ -478,13 +544,33 @@ function formatDateKeyVN(dateKey) {
   return `${d}/${m}/${y}`;
 }
 
+function enumerateDateKeys(startKey, endKey) {
+  if (!startKey) return [];
+  const effectiveEnd = endKey && endKey >= startKey ? endKey : startKey;
+  const startParts = startKey.split('-').map(Number);
+  const endParts = effectiveEnd.split('-').map(Number);
+  if (startParts.length !== 3 || endParts.length !== 3) return [startKey];
+
+  const cursor = new Date(startParts[0], startParts[1] - 1, startParts[2]);
+  const last = new Date(endParts[0], endParts[1] - 1, endParts[2]);
+  if (Number.isNaN(cursor.getTime()) || Number.isNaN(last.getTime())) return [startKey];
+
+  const keys = [];
+  let guard = 0;
+  while (cursor <= last && guard < 366) {
+    keys.push(toDateKey(cursor));
+    cursor.setDate(cursor.getDate() + 1);
+    guard += 1;
+  }
+  return keys;
+}
+
 function parseNoteTimestamp(note) {
   if (note?.createdAt) {
     const raw = String(note.createdAt).trim();
     const direct = Date.parse(raw);
     if (!Number.isNaN(direct)) return direct;
 
-    // Hỗ trợ định dạng DD/MM/YYYY HH:mm:ss hoặc DD-MM-YYYY
     const match = raw.match(
       /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:\s+(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/
     );
@@ -508,14 +594,12 @@ function getNoteDateKey(note) {
   if (!note?.createdAt) return '';
   const raw = String(note.createdAt).trim();
 
-  // Định dạng DD/MM/YYYY hoặc DD-MM-YYYY ở đầu chuỗi
   const vnMatch = raw.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
   if (vnMatch) {
     const [, day, month, year] = vnMatch;
     return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   }
 
-  // Định dạng ISO YYYY-MM-DD...
   const direct = Date.parse(raw);
   if (!Number.isNaN(direct)) {
     return toDateKey(new Date(direct));
@@ -571,11 +655,9 @@ function generateCalendarCells(year, month, dailyDateRange, setDailyDateRange) {
   const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
   
   const cells = []
-  // Empty cells before first day (Monday = 1, Sunday = 0)
   for (let i = 0; i < (firstDay === 0 ? 6 : firstDay - 1); i++) {
     cells.push(<div key={`empty-${i}`} />)
   }
-  // Day cells
   for (let d = 1; d <= daysInMonth; d++) {
     const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
     const isStart = dailyDateRange.start === dateKey
@@ -624,250 +706,523 @@ function generateCalendarCells(year, month, dailyDateRange, setDailyDateRange) {
   return cells
 }
 
-// ===== MERGED CONTACT CHART COMPONENT =====
-function MergedContactChart({ contactNotes }) {
-  // Filter state for merged contact chart
-  const [mergedFilters, setMergedFilters] = useState({
-    showContactStatus: true,
-    showContactPerson: true,
-    showContactChannel: true,
-    contactStatusCategories: { authorized: true, unauthorized: true },
-    contactPersonCategories: {},
-    contactChannelCategories: {},
+// ===== HELPER TÍNH TOÁN DỮ LIỆU CHO BIỂU ĐỒ TRÒN =====
+function computeContactChartStats({
+  contactNotes,
+  statusSelections,
+  personSelections,
+  channelSelections,
+  personOptions,
+  channelOptions,
+}) {
+  const selectedPersons = personOptions.filter((p) => personSelections[p] !== false)
+  const selectedChannels = channelOptions.filter((c) => channelSelections[c] !== false)
+
+  const hasStatusFilter =
+    statusSelections.authorized !== false || statusSelections.unauthorized !== false
+
+  const matchesStatus = (note) => {
+    if (!hasStatusFilter) return true
+    if (note.isContacted) return statusSelections.authorized !== false
+    return statusSelections.unauthorized !== false
+  }
+
+  const matchesChannel = (note) => {
+    if (selectedChannels.length === 0) return false
+    const ch = note.channel || 'Chưa xác định'
+    return channelSelections[ch] !== false
+  }
+
+  // Không tích "Người liên hệ" nào -> thống kê theo Kênh liên hệ đang sử dụng
+  if (selectedPersons.length === 0) {
+    const channelCounts = {}
+    selectedChannels.forEach((ch) => {
+      channelCounts[ch] = 0
+    })
+
+    contactNotes.forEach((note) => {
+      if (!matchesStatus(note)) return
+      if (!matchesChannel(note)) return
+      const ch = note.channel || 'Chưa xác định'
+      channelCounts[ch] = (channelCounts[ch] || 0) + 1
+    })
+
+    const items = selectedChannels
+      .map((ch, idx) => ({
+        key: `channel-${ch}`,
+        label: ch,
+        value: channelCounts[ch] || 0,
+        color: CHANNEL_COLORS[ch] || FALLBACK_CHANNEL_PALETTE[idx % FALLBACK_CHANNEL_PALETTE.length],
+      }))
+      .filter((item) => item.value > 0)
+      .sort((a, b) => b.value - a.value)
+
+    const total = items.reduce((sum, item) => sum + item.value, 0)
+    return {
+      mode: 'channel',
+      items,
+      total,
+      personBreakdown: [],
+    }
+  }
+
+  // Có tích từ 1 Người liên hệ trở lên -> thống kê theo Tình trạng liên hệ
+  let authorizedCount = 0
+  let unauthorizedCount = 0
+  const perPersonMap = {}
+  selectedPersons.forEach((p) => {
+    perPersonMap[p] = { person: p, totalContacted: 0, authorized: 0, unauthorized: 0 }
   })
 
-  // Khởi tạo bộ lọc danh mục động khi dữ liệu ghi chú load xong
-  useEffect(() => {
-    const personCounts = {}
-    contactNotes.forEach((note) => {
-      const person = normalizePersonName(note.contactPerson)
-      personCounts[person] = (personCounts[person] || 0) + 1
-    })
-    const channelCounts = {}
-    contactNotes.forEach((note) => {
-      const channel = note.channel || 'Chưa xác định'
-      channelCounts[channel] = (channelCounts[channel] || 0) + 1
-    })
-    setMergedFilters((prev) => ({
-      ...prev,
-      contactPersonCategories: Object.fromEntries(
-        Object.keys(personCounts).map((k) => [k, true])
-      ),
-      contactChannelCategories: Object.fromEntries(
-        Object.keys(channelCounts).map((k) => [k, true])
-      ),
-    }))
-  }, [contactNotes])
+  contactNotes.forEach((note) => {
+    const person = normalizePersonName(note.contactPerson)
+    if (personSelections[person] === false) return
+    if (!matchesChannel(note)) return
 
-  // Merged chart stats: Tình trạng liên hệ + Người liên hệ + Kênh liên hệ
-  const mergedStats = useMemo(() => {
-    const items = []
-    const personColorPalette = [
-      'var(--blue)', 'var(--green)', 'var(--purple)', 'var(--orange)',
-      'var(--red)', 'var(--pink)', 'var(--teal)', 'var(--indigo)',
-      'var(--cyan)', 'var(--amber)', 'var(--rose)', 'var(--emerald)'
-    ]
-    const channelColorMap = {
-      'Zalo': 'var(--blue)',
-      'Messenger': 'var(--purple)',
-      'Email': 'var(--green)',
-      'Số điện thoại': 'var(--orange)',
-      'Khác': 'var(--gray)',
-      'Chưa xác định': 'var(--gray)',
-    }
-
-    // 1. Tình trạng liên hệ
-    if (mergedFilters.showContactStatus) {
-      const counts = { authorized: 0, unauthorized: 0 }
-      contactNotes.forEach((note) => {
-        if (note.isContacted) counts.authorized += 1
-        else counts.unauthorized += 1
-      })
-      if (
-        mergedFilters.contactStatusCategories.authorized !== false &&
-        counts.authorized > 0
-      ) {
-        items.push({
-          key: 'status-authorized',
-          group: 'contactStatus',
-          label: CONTACT_STATUS_LABELS.authorized,
-          value: counts.authorized,
-          color: CONTACT_STATUS_COLORS.authorized,
-        })
-      }
-      if (
-        mergedFilters.contactStatusCategories.unauthorized !== false &&
-        counts.unauthorized > 0
-      ) {
-        items.push({
-          key: 'status-unauthorized',
-          group: 'contactStatus',
-          label: CONTACT_STATUS_LABELS.unauthorized,
-          value: counts.unauthorized,
-          color: CONTACT_STATUS_COLORS.unauthorized,
-        })
+    if (perPersonMap[person]) {
+      perPersonMap[person].totalContacted += 1
+      if (note.isContacted) {
+        perPersonMap[person].authorized += 1
+      } else {
+        perPersonMap[person].unauthorized += 1
       }
     }
 
-    // 2. Người liên hệ
-    if (mergedFilters.showContactPerson && contactNotes.length > 0) {
-      const counts = {}
-      contactNotes.forEach((note) => {
-        const person = normalizePersonName(note.contactPerson)
-        counts[person] = (counts[person] || 0) + 1
-      })
-      let personIndex = 0
-      Object.entries(counts).forEach(([key, value]) => {
-        if (mergedFilters.contactPersonCategories[key] !== false) {
-          items.push({
-            key: `person-${key}`,
-            group: 'contactPerson',
-            label: key,
-            value,
-            color: personColorPalette[personIndex % personColorPalette.length] || 'var(--teal)',
-          })
-          personIndex += 1
-        }
-      })
+    const statusKey = note.isContacted ? 'authorized' : 'unauthorized'
+    if (statusSelections[statusKey] === false) return
+
+    if (note.isContacted) {
+      authorizedCount += 1
+    } else {
+      unauthorizedCount += 1
     }
+  })
 
-    // 3. Kênh liên hệ
-    if (mergedFilters.showContactChannel && contactNotes.length > 0) {
-      const counts = {}
-      contactNotes.forEach((note) => {
-        const channel = note.channel || 'Chưa xác định'
-        counts[channel] = (counts[channel] || 0) + 1
-      })
-      Object.entries(counts).forEach(([key, value]) => {
-        if (mergedFilters.contactChannelCategories[key] !== false) {
-          items.push({
-            key: `channel-${key}`,
-            group: 'contactChannel',
-            label: key,
-            value,
-            color: channelColorMap[key] || 'var(--teal)',
-          })
-        }
-      })
-    }
+  const items = []
+  if (statusSelections.authorized !== false && authorizedCount > 0) {
+    items.push({
+      key: 'status-authorized',
+      label: CONTACT_STATUS_LABELS.authorized,
+      value: authorizedCount,
+      color: CONTACT_STATUS_COLORS.authorized,
+    })
+  }
+  if (statusSelections.unauthorized !== false && unauthorizedCount > 0) {
+    items.push({
+      key: 'status-unauthorized',
+      label: CONTACT_STATUS_LABELS.unauthorized,
+      value: unauthorizedCount,
+      color: CONTACT_STATUS_COLORS.unauthorized,
+    })
+  }
 
-    return items.sort((a, b) => b.value - a.value)
-  }, [contactNotes, mergedFilters])
+  const total = items.reduce((sum, item) => sum + item.value, 0)
+  const personBreakdown =
+    selectedPersons.length >= 2
+      ? selectedPersons
+          .map((p) => perPersonMap[p])
+          .sort((a, b) => b.totalContacted - a.totalContacted)
+      : []
 
-  const mergedTotal = useMemo(() => contactNotes.length, [contactNotes])
+  return {
+    mode: 'status',
+    items: items.sort((a, b) => b.value - a.value),
+    total,
+    personBreakdown,
+  }
+}
 
-  if (contactNotes.length === 0) return null
+// ===== BẢNG BỘ LỌC 3 CỘT: TÌNH TRẠNG | NGƯỜI LIÊN HỆ | KÊNH LIÊN HỆ =====
+function ContactFilterTable({
+  statusSelections,
+  setStatusSelections,
+  personSelections,
+  setPersonSelections,
+  channelSelections,
+  setChannelSelections,
+  personOptions,
+  channelOptions,
+  filteredTotal,
+  rawTotal,
+  mode,
+}) {
+  const toggleAllPersons = (checked) => {
+    setPersonSelections(Object.fromEntries(personOptions.map((p) => [p, checked])))
+  }
+
+  const toggleAllChannels = (checked) => {
+    setChannelSelections(Object.fromEntries(channelOptions.map((c) => [c, checked])))
+  }
+
+  const allPersonsChecked =
+    personOptions.length > 0 && personOptions.every((p) => personSelections[p] !== false)
+  const allChannelsChecked =
+    channelOptions.length > 0 && channelOptions.every((c) => channelSelections[c] !== false)
 
   return (
-    <div className="chart-card">
-      <div className="chart-header">
-        <h3>
-          <UserCheck size={20} style={{ marginRight: '8px', verticalAlign: 'middle', color: 'var(--blue)' }} />
-          2. Thống kê liên hệ (Ủy quyền, Người liên hệ, Kênh)
-        </h3>
-        <p className="chart-desc">
-          Gộp 3 biểu đồ: Tình trạng ủy quyền, Người liên hệ & Kênh liên hệ. Tích chọn danh mục để lọc dữ liệu trên biểu đồ tròn.
-        </p>
-        <div className="chart-filters" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '8px', alignItems: 'center' }}>
-          {/* Group toggles */}
-          <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginBottom: '6px' }}>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: 'var(--text-h)' }}>
-              <input
-                type="checkbox"
-                checked={mergedFilters.showContactStatus}
-                onChange={(e) => setMergedFilters(prev => ({ ...prev, showContactStatus: e.target.checked }))}
-                style={{ width: '16px', height: '16px', accentColor: 'var(--blue)' }}
-              />
-              Tình trạng liên hệ
-            </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: 'var(--text-h)' }}>
-              <input
-                type="checkbox"
-                checked={mergedFilters.showContactPerson}
-                onChange={(e) => setMergedFilters(prev => ({ ...prev, showContactPerson: e.target.checked }))}
-                style={{ width: '16px', height: '16px', accentColor: 'var(--purple)' }}
-              />
-              Người liên hệ
-            </label>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: 'var(--text-h)' }}>
-              <input
-                type="checkbox"
-                checked={mergedFilters.showContactChannel}
-                onChange={(e) => setMergedFilters(prev => ({ ...prev, showContactChannel: e.target.checked }))}
-                style={{ width: '16px', height: '16px', accentColor: 'var(--green)' }}
-              />
-              Kênh liên hệ
-            </label>
-          </div>
+    <div style={{ flex: '1 1 560px', minWidth: '320px', maxWidth: '820px' }}>
+      <div
+        style={{
+          border: '1px solid var(--border)',
+          borderRadius: '10px',
+          overflow: 'hidden',
+          background: 'var(--bg)',
+        }}
+      >
+        <table
+          style={{
+            width: '100%',
+            borderCollapse: 'collapse',
+            tableLayout: 'fixed',
+            fontSize: '12px',
+          }}
+        >
+          <thead>
+            <tr style={{ background: 'var(--panel)', borderBottom: '1px solid var(--border)' }}>
+              <th
+                style={{
+                  width: '26%',
+                  padding: '8px 10px',
+                  textAlign: 'left',
+                  fontWeight: 700,
+                  color: 'var(--text-h)',
+                  borderRight: '1px solid var(--border)',
+                }}
+              >
+                Tình trạng
+              </th>
+              <th
+                style={{
+                  width: '42%',
+                  padding: '8px 10px',
+                  textAlign: 'left',
+                  fontWeight: 700,
+                  color: 'var(--text-h)',
+                  borderRight: '1px solid var(--border)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                  <span>Người liên hệ</span>
+                  {personOptions.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => toggleAllPersons(!allPersonsChecked)}
+                      style={{
+                        border: '1px solid var(--border)',
+                        background: 'var(--bg)',
+                        color: 'var(--purple)',
+                        borderRadius: '5px',
+                        padding: '1px 6px',
+                        fontSize: '10px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {allPersonsChecked ? 'Bỏ hết' : 'Tất cả'}
+                    </button>
+                  )}
+                </div>
+              </th>
+              <th
+                style={{
+                  width: '32%',
+                  padding: '8px 10px',
+                  textAlign: 'left',
+                  fontWeight: 700,
+                  color: 'var(--text-h)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                  <span>Kênh liên hệ</span>
+                  {channelOptions.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => toggleAllChannels(!allChannelsChecked)}
+                      style={{
+                        border: '1px solid var(--border)',
+                        background: 'var(--bg)',
+                        color: 'var(--purple)',
+                        borderRadius: '5px',
+                        padding: '1px 6px',
+                        fontSize: '10px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {allChannelsChecked ? 'Bỏ hết' : 'Tất cả'}
+                    </button>
+                  )}
+                </div>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td
+                style={{
+                  verticalAlign: 'top',
+                  padding: '8px 10px',
+                  borderRight: '1px solid var(--border)',
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <label
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      cursor: 'pointer',
+                      color: 'var(--text-h)',
+                      fontWeight: 500,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={statusSelections.authorized !== false}
+                      onChange={(e) =>
+                        setStatusSelections((prev) => ({ ...prev, authorized: e.target.checked }))
+                      }
+                      style={{ width: '14px', height: '14px', accentColor: 'var(--green)' }}
+                    />
+                    <span>✅ {CONTACT_STATUS_LABELS.authorized}</span>
+                  </label>
+                  <label
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      cursor: 'pointer',
+                      color: 'var(--text-h)',
+                      fontWeight: 500,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={statusSelections.unauthorized !== false}
+                      onChange={(e) =>
+                        setStatusSelections((prev) => ({ ...prev, unauthorized: e.target.checked }))
+                      }
+                      style={{ width: '14px', height: '14px', accentColor: 'var(--orange)' }}
+                    />
+                    <span>❌ {CONTACT_STATUS_LABELS.unauthorized}</span>
+                  </label>
+                </div>
+              </td>
 
-          {/* Sub-category: Tình trạng liên hệ */}
-          {mergedFilters.showContactStatus && (
-            <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginBottom: '6px', fontSize: '13px' }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-h)' }}>
-                <input
-                  type="checkbox"
-                  checked={mergedFilters.contactStatusCategories.authorized !== false}
-                  onChange={(e) => setMergedFilters(prev => ({ ...prev, contactStatusCategories: { ...prev.contactStatusCategories, authorized: e.target.checked } }))}
-                  style={{ width: '16px', height: '16px', accentColor: 'var(--green)' }}
-                />
-                ✅ {CONTACT_STATUS_LABELS.authorized}
-              </label>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-h)' }}>
-                <input
-                  type="checkbox"
-                  checked={mergedFilters.contactStatusCategories.unauthorized !== false}
-                  onChange={(e) => setMergedFilters(prev => ({ ...prev, contactStatusCategories: { ...prev.contactStatusCategories, unauthorized: e.target.checked } }))}
-                  style={{ width: '16px', height: '16px', accentColor: 'var(--orange)' }}
-                />
-                ❌ {CONTACT_STATUS_LABELS.unauthorized}
-              </label>
-            </div>
-          )}
+              <td
+                style={{
+                  verticalAlign: 'top',
+                  padding: '8px 10px',
+                  borderRight: '1px solid var(--border)',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(145px, 1fr))',
+                    gap: '5px 8px',
+                    maxHeight: '115px',
+                    overflowY: 'auto',
+                  }}
+                >
+                  {personOptions.map((person) => (
+                    <label
+                      key={person}
+                      title={person}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        cursor: 'pointer',
+                        color: 'var(--text-h)',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={personSelections[person] !== false}
+                        onChange={(e) =>
+                          setPersonSelections((prev) => ({ ...prev, [person]: e.target.checked }))
+                        }
+                        style={{ width: '14px', height: '14px', flexShrink: 0, accentColor: 'var(--blue)' }}
+                      />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {person}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </td>
 
-          {/* Sub-category: Người liên hệ */}
-          {mergedFilters.showContactPerson && contactNotes.length > 0 && (
-            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '6px', fontSize: '13px' }}>
-              {Object.keys(mergedFilters.contactPersonCategories).map((person) => (
-                <label key={person} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-h)', whiteSpace: 'nowrap' }}>
-                  <input
-                    type="checkbox"
-                    checked={mergedFilters.contactPersonCategories[person] !== false}
-                    onChange={(e) => setMergedFilters(prev => ({ ...prev, contactPersonCategories: { ...prev.contactPersonCategories, [person]: e.target.checked } }))}
-                    style={{ width: '16px', height: '16px', accentColor: 'var(--blue)' }}
-                  />
-                  {person}
-                </label>
-              ))}
-            </div>
-          )}
-
-          {/* Sub-category: Kênh liên hệ */}
-          {mergedFilters.showContactChannel && contactNotes.length > 0 && (
-            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '6px', fontSize: '13px' }}>
-              {Object.keys(mergedFilters.contactChannelCategories).map((channel) => (
-                <label key={channel} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-h)', whiteSpace: 'nowrap' }}>
-                  <input
-                    type="checkbox"
-                    checked={mergedFilters.contactChannelCategories[channel] !== false}
-                    onChange={(e) => setMergedFilters(prev => ({ ...prev, contactChannelCategories: { ...prev.contactChannelCategories, [channel]: e.target.checked } }))}
-                    style={{ width: '16px', height: '16px', accentColor: 'var(--blue)' }}
-                  />
-                  {channel}
-                </label>
-              ))}
-            </div>
-          )}
-
-          <span style={{ fontSize: '12px', color: 'var(--text)', marginLeft: '10px', fontWeight: 600 }}>
-            📊 Tổng: <strong>{mergedTotal}</strong>
-          </span>
-        </div>
+              <td
+                style={{
+                  verticalAlign: 'top',
+                  padding: '8px 10px',
+                }}
+              >
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))',
+                    gap: '5px 8px',
+                    maxHeight: '115px',
+                    overflowY: 'auto',
+                  }}
+                >
+                  {channelOptions.map((channel) => (
+                    <label
+                      key={channel}
+                      title={channel}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        cursor: 'pointer',
+                        color: 'var(--text-h)',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={channelSelections[channel] !== false}
+                        onChange={(e) =>
+                          setChannelSelections((prev) => ({ ...prev, [channel]: e.target.checked }))
+                        }
+                        style={{ width: '14px', height: '14px', flexShrink: 0, accentColor: 'var(--purple)' }}
+                      />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {channel}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-      <div className="chart-content">
-        <div className="chart-visual">
-          <DonutChart data={mergedStats} total={mergedTotal} size={220} holeSize={140} />
-        </div>
-        <Legend items={mergedStats} total={mergedTotal} columns={3} />
+      <div
+        style={{
+          marginTop: '6px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '10px',
+          fontSize: '12px',
+          color: 'var(--text)',
+          flexWrap: 'wrap',
+        }}
+      >
+        <span style={{ fontStyle: 'italic' }}>
+          {mode === 'channel'
+            ? '💡 Chưa chọn người liên hệ → biểu đồ tròn đang thống kê theo Kênh liên hệ'
+            : '💡 Biểu đồ tròn đang thống kê theo Tình trạng liên hệ'}
+        </span>
+        <span>
+          📊 Hiển thị: <strong style={{ color: 'var(--text-h)' }}>{filteredTotal}</strong> / {rawTotal} liên hệ
+        </span>
+      </div>
+    </div>
+  )
+}
+
+// ===== BẢNG CHI TIẾT TỪNG NGƯỜI KHI CHỌN TỪ 2 NGƯỜI TRỞ LÊN =====
+function PersonContactBreakdown({ personBreakdown }) {
+  if (!personBreakdown || personBreakdown.length < 2) return null
+
+  return (
+    <div
+      style={{
+        marginTop: '14px',
+        paddingTop: '12px',
+        borderTop: '1px solid var(--border)',
+      }}
+    >
+      <div
+        style={{
+          fontSize: '13px',
+          fontWeight: 700,
+          color: 'var(--text-h)',
+          marginBottom: '10px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px',
+        }}
+      >
+        <span>👥 Chi tiết theo từng người liên hệ ({personBreakdown.length} người):</span>
+      </div>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))',
+          gap: '10px',
+        }}
+      >
+        {personBreakdown.map((item) => {
+          const authRate =
+            item.totalContacted > 0
+              ? ((item.authorized / item.totalContacted) * 100).toFixed(1)
+              : '0.0'
+          return (
+            <div
+              key={item.person}
+              style={{
+                background: 'var(--bg)',
+                border: '1px solid var(--border)',
+                borderRadius: '10px',
+                padding: '10px 14px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  color: 'var(--text-h)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '8px',
+                }}
+              >
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  👤 {item.person}
+                </span>
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 600,
+                    padding: '2px 8px',
+                    borderRadius: '999px',
+                    background: 'var(--blue-bg)',
+                    color: 'var(--blue)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Đã liên hệ: {item.totalContacted}
+                </span>
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  fontSize: '12px',
+                  gap: '8px',
+                }}
+              >
+                <span style={{ color: 'var(--green)', fontWeight: 600 }}>
+                  ✅ Đã ủy quyền: <strong>{item.authorized}</strong> ({authRate}%)
+                </span>
+                <span style={{ color: 'var(--orange)', fontWeight: 500 }}>
+                  ❌ Chưa: <strong>{item.unauthorized}</strong>
+                </span>
+              </div>
+            </div>
+          )
+        })}
       </div>
     </div>
   )
@@ -884,38 +1239,45 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
     other: true,
   })
 
-  // Filter state for merged contact chart
-  const [mergedFilters, setMergedFilters] = useState({
-    showContactStatus: true,
-    showContactPerson: true,
-    showContactChannel: true,
-    contactStatusCategories: { authorized: true, unauthorized: true },
-    contactPersonCategories: {},
-    contactChannelCategories: {},
+  // Filter state cho biểu đồ liên hệ (3 cột: Tình trạng | Người liên hệ | Kênh liên hệ)
+  const [statusSelections, setStatusSelections] = useState({
+    authorized: true,
+    unauthorized: true,
   })
+  const [personSelections, setPersonSelections] = useState({})
+  const [channelSelections, setChannelSelections] = useState({})
 
-  // Khởi tạo bộ lọc danh mục động khi dữ liệu ghi chú load xong
-  useEffect(() => {
-    const personCounts = {}
-    contactNotes.forEach((note) => {
-      const person = normalizePersonName(note.contactPerson)
-      personCounts[person] = (personCounts[person] || 0) + 1
-    })
-    const channelCounts = {}
-    contactNotes.forEach((note) => {
-      const channel = note.channel || 'Chưa xác định'
-      channelCounts[channel] = (channelCounts[channel] || 0) + 1
-    })
-    setMergedFilters((prev) => ({
-      ...prev,
-      contactPersonCategories: Object.fromEntries(
-        Object.keys(personCounts).map((k) => [k, true])
-      ),
-      contactChannelCategories: Object.fromEntries(
-        Object.keys(channelCounts).map((k) => [k, true])
-      ),
-    }))
+  const personOptions = useMemo(() => {
+    const set = new Set()
+    contactNotes.forEach((note) => set.add(normalizePersonName(note.contactPerson)))
+    return Array.from(set)
   }, [contactNotes])
+
+  const channelOptions = useMemo(() => {
+    const set = new Set()
+    contactNotes.forEach((note) => set.add(note.channel || 'Chưa xác định'))
+    return Array.from(set)
+  }, [contactNotes])
+
+  useEffect(() => {
+    setPersonSelections((prev) => {
+      const next = {}
+      personOptions.forEach((p) => {
+        next[p] = prev[p] !== undefined ? prev[p] : true
+      })
+      return next
+    })
+  }, [personOptions])
+
+  useEffect(() => {
+    setChannelSelections((prev) => {
+      const next = {}
+      channelOptions.forEach((c) => {
+        next[c] = prev[c] !== undefined ? prev[c] : true
+      })
+      return next
+    })
+  }, [channelOptions])
 
   const artistTypeStats = useMemo(() => {
     const counts = {}
@@ -923,7 +1285,6 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
       const rawType = (artist.type || 'ETC').toUpperCase().trim()
       const normalizedType = TYPE_LABELS[rawType] ? rawType : 'ETC'
       
-      // Apply filters
       if (normalizedType === 'MAN SOLO' || normalizedType === 'MAN GROUP') {
         if (!typeFilters.male) return
       }
@@ -955,7 +1316,6 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
 
   const artistTypeTotal = useMemo(() => artistTypeStats.reduce((sum, item) => sum + item.value, 0), [artistTypeStats])
 
-  // Raw contact status counts (stat cards, không bị ảnh hưởng bởi bộ lọc biểu đồ)
   const rawContactStatusCounts = useMemo(() => {
     const counts = { authorized: 0, unauthorized: 0 }
     contactNotes.forEach((note) => {
@@ -968,106 +1328,21 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
     return counts
   }, [contactNotes])
 
-  // Merged chart stats: Tình trạng liên hệ + Người liên hệ + Kênh liên hệ
-  const mergedStats = useMemo(() => {
-    const items = []
-    const personColorPalette = [
-      'var(--blue)', 'var(--green)', 'var(--purple)', 'var(--orange)',
-      'var(--red)', 'var(--pink)', 'var(--teal)', 'var(--indigo)',
-      'var(--cyan)', 'var(--amber)', 'var(--rose)', 'var(--emerald)'
-    ]
-    const channelColorMap = {
-      'Zalo': 'var(--blue)',
-      'Messenger': 'var(--purple)',
-      'Email': 'var(--green)',
-      'Số điện thoại': 'var(--orange)',
-      'Khác': 'var(--gray)',
-      'Chưa xác định': 'var(--gray)',
-    }
+  // Biểu đồ tròn (giữ nguyên logic ban đầu)
+  const { mode: contactChartMode, items: mergedStats, total: mergedTotal, personBreakdown } = useMemo(
+    () =>
+      computeContactChartStats({
+        contactNotes,
+        statusSelections,
+        personSelections,
+        channelSelections,
+        personOptions,
+        channelOptions,
+      }),
+    [contactNotes, statusSelections, personSelections, channelSelections, personOptions, channelOptions]
+  )
 
-    // 1. Tình trạng liên hệ
-    if (mergedFilters.showContactStatus) {
-      const counts = { authorized: 0, unauthorized: 0 }
-      contactNotes.forEach((note) => {
-        if (note.isContacted) counts.authorized += 1
-        else counts.unauthorized += 1
-      })
-      if (
-        mergedFilters.contactStatusCategories.authorized !== false &&
-        counts.authorized > 0
-      ) {
-        items.push({
-          key: 'status-authorized',
-          group: 'contactStatus',
-          label: CONTACT_STATUS_LABELS.authorized,
-          value: counts.authorized,
-          color: CONTACT_STATUS_COLORS.authorized,
-        })
-      }
-      if (
-        mergedFilters.contactStatusCategories.unauthorized !== false &&
-        counts.unauthorized > 0
-      ) {
-        items.push({
-          key: 'status-unauthorized',
-          group: 'contactStatus',
-          label: CONTACT_STATUS_LABELS.unauthorized,
-          value: counts.unauthorized,
-          color: CONTACT_STATUS_COLORS.unauthorized,
-        })
-      }
-    }
-
-    // 2. Người liên hệ
-    if (mergedFilters.showContactPerson && contactNotes.length > 0) {
-      const counts = {}
-      contactNotes.forEach((note) => {
-        const person = normalizePersonName(note.contactPerson)
-        counts[person] = (counts[person] || 0) + 1
-      })
-      let personIndex = 0
-      Object.entries(counts).forEach(([key, value]) => {
-        if (mergedFilters.contactPersonCategories[key] !== false) {
-          items.push({
-            key: `person-${key}`,
-            group: 'contactPerson',
-            label: key,
-            value,
-            color: personColorPalette[personIndex % personColorPalette.length] || 'var(--teal)',
-          })
-          personIndex += 1
-        }
-      })
-    }
-
-    // 3. Kênh liên hệ
-    if (mergedFilters.showContactChannel && contactNotes.length > 0) {
-      const counts = {}
-      contactNotes.forEach((note) => {
-        const channel = note.channel || 'Chưa xác định'
-        counts[channel] = (counts[channel] || 0) + 1
-      })
-      Object.entries(counts).forEach(([key, value]) => {
-        if (mergedFilters.contactChannelCategories[key] !== false) {
-          items.push({
-            key: `channel-${key}`,
-            group: 'contactChannel',
-            label: key,
-            value,
-            color: channelColorMap[key] || 'var(--teal)',
-          })
-        }
-      })
-    }
-
-    return items.sort((a, b) => b.value - a.value)
-  }, [contactNotes, mergedFilters])
-
-  const mergedTotal = useMemo(() => contactNotes.length, [contactNotes])
-
-
-
-  // Chart 5: Daily Contact Notes Stats (Bar Chart with Date Range Picker)
+  // Date range state cho biểu đồ cột theo ngày
   const [dailyDateRange, setDailyDateRange] = useState({ start: '', end: '' })
   const [showDailyDatePicker, setShowDailyDatePicker] = useState(false)
   const [dailyCalendarMonth, setDailyCalendarMonth] = useState(() => {
@@ -1076,7 +1351,6 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
   })
   const dailyDatePickerRef = useRef(null)
 
-  // Close daily date picker when clicking outside
   useEffect(() => {
     if (!showDailyDatePicker) return
     const handleClickOutside = (e) => {
@@ -1088,37 +1362,84 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [showDailyDatePicker])
 
-  // Generate daily stats dùng getNoteDateKey để hỗ trợ cả ISO lẫn DD/MM/YYYY
-  const dailyStats = useMemo(() => {
-    const counts = {}
-    const startDate = dailyDateRange.start
-    const endDate = dailyDateRange.end || dailyDateRange.start
+  // Lọc ghi chú theo Tình trạng ủy quyền + Người liên hệ + Kênh liên hệ cho biểu đồ cột theo ngày
+  const filteredContactNotes = useMemo(() => {
+    const hasStatusFilter =
+      statusSelections.authorized !== false || statusSelections.unauthorized !== false
 
-    contactNotes.forEach((note) => {
+    return contactNotes.filter((note) => {
+      if (hasStatusFilter) {
+        if (note.isContacted && statusSelections.authorized === false) return false
+        if (!note.isContacted && statusSelections.unauthorized === false) return false
+      }
+
+      const person = normalizePersonName(note.contactPerson)
+      if (personSelections[person] === false) return false
+
+      const channel = note.channel || 'Chưa xác định'
+      if (channelSelections[channel] === false) return false
+
+      return true
+    })
+  }, [contactNotes, statusSelections, personSelections, channelSelections])
+
+  // Dữ liệu biểu đồ cột theo từng ngày liên tục (kèm danh sách ai đã liên hệ trong ngày)
+  const { dailyStats, dailyTotal, maxDailyValue } = useMemo(() => {
+    const dayMap = {}
+    let allNoteDateMin = ''
+    let allNoteDateMax = ''
+
+    contactNotes.forEach((n) => {
+      const k = getNoteDateKey(n)
+      if (!k) return
+      if (!allNoteDateMin || k < allNoteDateMin) allNoteDateMin = k
+      if (!allNoteDateMax || k > allNoteDateMax) allNoteDateMax = k
+    })
+
+    filteredContactNotes.forEach((note) => {
       const noteDate = getNoteDateKey(note)
       if (!noteDate) return
 
-      // Filter by date range if selected
-      if (startDate && (noteDate < startDate || noteDate > endDate)) return
+      const personName = normalizePersonName(note.contactPerson)
 
-      counts[noteDate] = (counts[noteDate] || 0) + 1
+      if (!dayMap[noteDate]) {
+        dayMap[noteDate] = { count: 0, peopleMap: {} }
+      }
+      dayMap[noteDate].count += 1
+      dayMap[noteDate].peopleMap[personName] = (dayMap[noteDate].peopleMap[personName] || 0) + 1
     })
 
-    // Sort by date
-    const allStats = Object.entries(counts)
-      .map(([key, value]) => ({ key, label: key, value }))
-      .sort((a, b) => a.key.localeCompare(b.key))
-
-    // Nếu chưa chọn khoảng ngày, mặc định hiển thị 30 ngày gần nhất có dữ liệu
-    if (!startDate) {
-      return allStats.slice(-30)
+    let dateKeys = []
+    if (dailyDateRange.start) {
+      dateKeys = enumerateDateKeys(dailyDateRange.start, dailyDateRange.end || dailyDateRange.start)
+    } else if (allNoteDateMin && allNoteDateMax) {
+      const allKeys = enumerateDateKeys(allNoteDateMin, allNoteDateMax)
+      dateKeys = allKeys.slice(-30)
     }
 
-    return allStats
-  }, [contactNotes, dailyDateRange])
+    const stats = dateKeys.map((dateKey) => {
+      const entry = dayMap[dateKey] || { count: 0, peopleMap: {} }
+      const people = Object.entries(entry.peopleMap)
+        .map(([name, count]) => ({ name, count }))
+        .sort((a, b) => b.count - a.count)
 
-  const dailyTotal = useMemo(() => dailyStats.reduce((sum, item) => sum + item.value, 0), [dailyStats])
-  const maxDailyValue = useMemo(() => Math.max(...dailyStats.map((s) => s.value), 1), [dailyStats])
+      return {
+        key: dateKey,
+        label: dateKey,
+        value: entry.count,
+        people,
+      }
+    })
+
+    const total = stats.reduce((sum, item) => sum + item.value, 0)
+    const maxVal = Math.max(...stats.map((s) => s.value), 1)
+
+    return {
+      dailyStats: stats,
+      dailyTotal: total,
+      maxDailyValue: maxVal,
+    }
+  }, [contactNotes, filteredContactNotes, dailyDateRange])
 
   if (artists.length === 0 && contactNotes.length === 0) {
     return (
@@ -1248,286 +1569,234 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
           </div>
         </div>
 
-        <div className="chart-card">
-          <div className="chart-header">
-            <h3>
-              <UserCheck size={20} style={{ marginRight: '8px', verticalAlign: 'middle', color: 'var(--blue)' }} />
-              2. Thống kê liên hệ (Ủy quyền, Người liên hệ, Kênh)
-            </h3>
-            <p className="chart-desc">
-              Gộp 3 biểu đồ: Tình trạng ủy quyền, Người liên hệ & Kênh liên hệ. Tích chọn danh mục để lọc dữ liệu trên biểu đồ tròn.
-            </p>
-            <div className="chart-filters" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '8px', alignItems: 'center' }}>
-              {/* Group toggles */}
-              <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginBottom: '6px' }}>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: 'var(--text-h)' }}>
-                  <input
-                    type="checkbox"
-                    checked={mergedFilters.showContactStatus}
-                    onChange={(e) => setMergedFilters(prev => ({ ...prev, showContactStatus: e.target.checked }))}
-                    style={{ width: '16px', height: '16px', accentColor: 'var(--blue)' }}
-                  />
-                  Tình trạng liên hệ
-                </label>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: 'var(--text-h)' }}>
-                  <input
-                    type="checkbox"
-                    checked={mergedFilters.showContactPerson}
-                    onChange={(e) => setMergedFilters(prev => ({ ...prev, showContactPerson: e.target.checked }))}
-                    style={{ width: '16px', height: '16px', accentColor: 'var(--purple)' }}
-                  />
-                  Người liên hệ
-                </label>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 600, color: 'var(--text-h)' }}>
-                  <input
-                    type="checkbox"
-                    checked={mergedFilters.showContactChannel}
-                    onChange={(e) => setMergedFilters(prev => ({ ...prev, showContactChannel: e.target.checked }))}
-                    style={{ width: '16px', height: '16px', accentColor: 'var(--green)' }}
-                  />
-                  Kênh liên hệ
-                </label>
+        {/* Khối 2: Biểu đồ tròn ban đầu + Biểu đồ cột theo ngày */}
+        {contactNotes.length > 0 && (
+          <div className="chart-card">
+            <div
+              className="chart-header"
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: '16px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ flex: '0 1 320px', minWidth: '240px' }}>
+                <h3>
+                  <UserCheck size={20} style={{ marginRight: '8px', verticalAlign: 'middle', color: 'var(--blue)' }} />
+                  2. Thống kê liên hệ (Ủy quyền, Người liên hệ, Kênh) &amp; theo Ngày
+                </h3>
+                <p className="chart-desc">
+                  {contactChartMode === 'channel' ? (
+                    <>
+                      Biểu đồ tròn thống kê theo <strong>Kênh liên hệ</strong>; biểu đồ cột bên dưới theo dõi lượt liên hệ và người liên hệ từng ngày.
+                    </>
+                  ) : (
+                    <>
+                      Biểu đồ tròn thống kê theo <strong>Tình trạng liên hệ</strong>; biểu đồ cột bên dưới theo dõi lượt liên hệ và người liên hệ từng ngày.
+                    </>
+                  )}
+                </p>
               </div>
 
-              {/* Sub-category: Tình trạng liên hệ */}
-              {mergedFilters.showContactStatus && (
-                <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginBottom: '6px', fontSize: '13px' }}>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-h)' }}>
-                    <input
-                      type="checkbox"
-                      checked={mergedFilters.contactStatusCategories.authorized !== false}
-                      onChange={(e) => setMergedFilters(prev => ({ ...prev, contactStatusCategories: { ...prev.contactStatusCategories, authorized: e.target.checked } }))}
-                      style={{ width: '16px', height: '16px', accentColor: 'var(--green)' }}
-                    />
-                    ✅ {CONTACT_STATUS_LABELS.authorized}
-                  </label>
-                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-h)' }}>
-                    <input
-                      type="checkbox"
-                      checked={mergedFilters.contactStatusCategories.unauthorized !== false}
-                      onChange={(e) => setMergedFilters(prev => ({ ...prev, contactStatusCategories: { ...prev.contactStatusCategories, unauthorized: e.target.checked } }))}
-                      style={{ width: '16px', height: '16px', accentColor: 'var(--orange)' }}
-                    />
-                    ❌ {CONTACT_STATUS_LABELS.unauthorized}
-                  </label>
-                </div>
-              )}
-
-              {/* Sub-category: Người liên hệ */}
-              {mergedFilters.showContactPerson && contactNotes.length > 0 && (
-                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '6px', fontSize: '13px' }}>
-                  {Object.keys(mergedFilters.contactPersonCategories).map((person) => (
-                    <label key={person} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-h)', whiteSpace: 'nowrap' }}>
-                      <input
-                        type="checkbox"
-                        checked={mergedFilters.contactPersonCategories[person] !== false}
-                        onChange={(e) => setMergedFilters(prev => ({ ...prev, contactPersonCategories: { ...prev.contactPersonCategories, [person]: e.target.checked } }))}
-                        style={{ width: '16px', height: '16px', accentColor: 'var(--blue)' }}
-                      />
-                      {person}
-                    </label>
-                  ))}
-                </div>
-              )}
-
-              {/* Sub-category: Kênh liên hệ */}
-              {mergedFilters.showContactChannel && contactNotes.length > 0 && (
-                <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '6px', fontSize: '13px' }}>
-                  {Object.keys(mergedFilters.contactChannelCategories).map((channel) => (
-                    <label key={channel} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer', color: 'var(--text-h)', whiteSpace: 'nowrap' }}>
-                      <input
-                        type="checkbox"
-                        checked={mergedFilters.contactChannelCategories[channel] !== false}
-                        onChange={(e) => setMergedFilters(prev => ({ ...prev, contactChannelCategories: { ...prev.contactChannelCategories, [channel]: e.target.checked } }))}
-                        style={{ width: '16px', height: '16px', accentColor: 'var(--blue)' }}
-                      />
-                      {channel}
-                    </label>
-                  ))}
-                </div>
-              )}
-
-              <span style={{ fontSize: '12px', color: 'var(--text)', marginLeft: '10px', fontWeight: 600 }}>
-                📊 Tổng: <strong>{mergedTotal}</strong>
-              </span>
+              <ContactFilterTable
+                statusSelections={statusSelections}
+                setStatusSelections={setStatusSelections}
+                personSelections={personSelections}
+                setPersonSelections={setPersonSelections}
+                channelSelections={channelSelections}
+                setChannelSelections={setChannelSelections}
+                personOptions={personOptions}
+                channelOptions={channelOptions}
+                filteredTotal={mergedTotal}
+                rawTotal={contactNotes.length}
+                mode={contactChartMode}
+              />
             </div>
-          </div>
-          <div className="chart-content">
-            <div className="chart-visual">
-              <DonutChart data={mergedStats} total={mergedTotal} size={220} holeSize={140} />
+
+            {/* Biểu đồ tròn ban đầu */}
+            <div className="chart-content">
+              <div className="chart-visual">
+                <DonutChart data={mergedStats} total={mergedTotal} size={220} holeSize={140} />
+              </div>
+              <Legend items={mergedStats} total={mergedTotal} columns={2} />
             </div>
-            <Legend items={mergedStats} total={mergedTotal} columns={3} />
-          </div>
-        </div>
 
-        {/* Chart 5: Daily Contact Notes Stats (Bar Chart) */}
-        {contactNotes.length > 0 && (
-          <div className="chart-card" style={{ background: '#ffffff', borderColor: '#2d333b' }}>
-            <div className="chart-header" style={{ color: '#e0e0e0' }}>
-              <h3 style={{ color: '#000000' }}>
-                <UserCheck size={20} style={{ marginRight: '8px', verticalAlign: 'middle', color: 'var(--orange)' }} />
-                5. Thống kê ghi chú theo Ngày
-              </h3>
-              <p className="chart-desc" style={{ color: '#aaa' }}>
-                Số lượng ghi chú liên hệ theo từng ngày (có thể chọn khoảng ngày)
-              </p>
-              <div className="chart-filters" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '10px', alignItems: 'center' }}>
-                <div className="date-picker-wrapper" style={{ position: 'relative' }} ref={dailyDatePickerRef}>
-                  <button
-                    type="button"
-                    onClick={() => setShowDailyDatePicker(!showDailyDatePicker)}
-                    aria-expanded={showDailyDatePicker}
-                    aria-haspopup="dialog"
-                    style={{
-                      minWidth: '260px',
-                      height: '38px',
-                      padding: '0 14px',
-                      borderRadius: '10px',
-                      border: dailyDateRange.start ? '1px solid #3b82f6' : '1px solid #374151',
-                      background: dailyDateRange.start ? 'rgba(59, 130, 246, 0.16)' : '#262b34',
-                      color: '#f3f4f6',
-                      fontSize: '13px',
-                      fontWeight: 600,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '10px',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <span>
-                      {dailyDateRange.start
-                        ? dailyDateRange.end
-                          ? `${formatDateKeyVN(dailyDateRange.start)} → ${formatDateKeyVN(dailyDateRange.end)}`
-                          : formatDateKeyVN(dailyDateRange.start)
-                        : 'Chọn khoảng ngày...'}
-                    </span>
-                    <span style={{ fontSize: '14px' }}>📅</span>
-                  </button>
+            <PersonContactBreakdown personBreakdown={personBreakdown} />
 
-                  {showDailyDatePicker && (
-                    <div
-                      className="date-picker-dropdown"
+            {/* Biểu đồ cột theo ngày trên nền trắng */}
+            <div
+              style={{
+                marginTop: '20px',
+                paddingTop: '18px',
+                borderTop: '1px solid var(--border)',
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '12px',
+                  flexWrap: 'wrap',
+                  marginBottom: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div className="date-picker-wrapper" style={{ position: 'relative' }} ref={dailyDatePickerRef}>
+                    <button
+                      type="button"
+                      onClick={() => setShowDailyDatePicker(!showDailyDatePicker)}
+                      aria-expanded={showDailyDatePicker}
+                      aria-haspopup="dialog"
                       style={{
-                        position: 'absolute',
-                        top: 'calc(100% + 8px)',
-                        left: 0,
-                        width: '300px',
-                        background: 'var(--panel)',
-                        border: '1px solid var(--border)',
-                        borderRadius: '14px',
-                        boxShadow: '0 10px 28px rgba(0, 0, 0, 0.25)',
-                        padding: '14px',
-                        zIndex: 60,
-                        animation: 'fadeIn 0.15s ease'
-                      }}
-                    >
-                      {/* Month/Year navigation */}
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                        <button
-                          type="button"
-                          className="icon-btn table-icon-btn"
-                          onClick={() => setDailyCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))}
-                          title="Tháng trước"
-                        >
-                          ‹
-                        </button>
-                        <strong style={{ fontSize: '14px', color: 'var(--text-h)' }}>
-                          Tháng {dailyCalendarMonth.getMonth() + 1} / {dailyCalendarMonth.getFullYear()}
-                        </strong>
-                        <button
-                          type="button"
-                          className="icon-btn table-icon-btn"
-                          onClick={() => setDailyCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))}
-                          title="Tháng sau"
-                        >
-                          ›
-                        </button>
-                      </div>
-
-                      {/* Weekday headers */}
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px', textAlign: 'center', marginBottom: '4px' }}>
-                        {WEEKDAY_LABELS.map(dayLabel => (
-                          <span key={dayLabel} style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text)', padding: '4px 0' }}>
-                            {dayLabel}
-                          </span>
-                        ))}
-                      </div>
-
-                      {/* Calendar days */}
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px' }}>
-                        {generateCalendarCells(
-                          dailyCalendarMonth.getFullYear(),
-                          dailyCalendarMonth.getMonth(),
-                          dailyDateRange,
-                          setDailyDateRange
-                        )}
-                      </div>
-
-                      {/* Footer with instructions and actions */}
-                      <div style={{
-                        marginTop: '10px',
-                        paddingTop: '10px',
-                        borderTop: '1px solid var(--border)',
-                        display: 'flex',
+                        minWidth: '230px',
+                        height: '36px',
+                        padding: '0 12px',
+                        borderRadius: '8px',
+                        border: dailyDateRange.start ? '1px solid #2563eb' : '1px solid #d1d5db',
+                        background: dailyDateRange.start ? '#eff6ff' : '#ffffff',
+                        color: '#111827',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: '8px',
-                        fontSize: '11px',
-                        color: 'var(--text)'
-                      }}>
-                        <span>
-                          {!dailyDateRange.start
-                            ? 'Chọn ngày bắt đầu'
-                            : !dailyDateRange.end
-                            ? `Đang chọn: ${formatDateKeyVN(dailyDateRange.start)}`
-                            : `${formatDateKeyVN(dailyDateRange.start)} - ${formatDateKeyVN(dailyDateRange.end)}`}
-                        </span>
-                        <div style={{ display: 'flex', gap: '8px' }}>
-                          <button type="button" className="btn btn-outline" onClick={() => setDailyDateRange({ start: '', end: '' })}>Xóa</button>
-                          <button type="button" className="btn btn-primary" onClick={() => setShowDailyDatePicker(false)}>Xong</button>
+                        cursor: 'pointer'
+                      }}
+                    >
+                      <span>
+                        {dailyDateRange.start
+                          ? dailyDateRange.end
+                            ? `${formatDateKeyVN(dailyDateRange.start)} → ${formatDateKeyVN(dailyDateRange.end)}`
+                            : formatDateKeyVN(dailyDateRange.start)
+                          : 'Chọn khoảng ngày...'}
+                      </span>
+                      <span style={{ fontSize: '13px' }}>📅</span>
+                    </button>
+
+                    {showDailyDatePicker && (
+                      <div
+                        className="date-picker-dropdown"
+                        style={{
+                          position: 'absolute',
+                          top: 'calc(100% + 8px)',
+                          left: 0,
+                          width: '300px',
+                          background: '#ffffff',
+                          border: '1px solid #d1d5db',
+                          borderRadius: '14px',
+                          boxShadow: '0 10px 28px rgba(15, 23, 42, 0.16)',
+                          padding: '14px',
+                          zIndex: 60,
+                          color: '#111827'
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                          <button
+                            type="button"
+                            className="icon-btn table-icon-btn"
+                            onClick={() => setDailyCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))}
+                            title="Tháng trước"
+                            style={{ color: '#111827', background: '#f9fafb' }}
+                          >
+                            ‹
+                          </button>
+                          <strong style={{ fontSize: '14px', color: '#111827' }}>
+                            Tháng {dailyCalendarMonth.getMonth() + 1} / {dailyCalendarMonth.getFullYear()}
+                          </strong>
+                          <button
+                            type="button"
+                            className="icon-btn table-icon-btn"
+                            onClick={() => setDailyCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))}
+                            title="Tháng sau"
+                            style={{ color: '#111827', background: '#f9fafb' }}
+                          >
+                            ›
+                          </button>
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px', textAlign: 'center', marginBottom: '4px' }}>
+                          {WEEKDAY_LABELS.map(dayLabel => (
+                            <span key={dayLabel} style={{ fontSize: '11px', fontWeight: 700, color: '#4b5563', padding: '4px 0' }}>
+                              {dayLabel}
+                            </span>
+                          ))}
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px' }}>
+                          {generateCalendarCells(
+                            dailyCalendarMonth.getFullYear(),
+                            dailyCalendarMonth.getMonth(),
+                            dailyDateRange,
+                            setDailyDateRange
+                          )}
+                        </div>
+
+                        <div style={{
+                          marginTop: '10px',
+                          paddingTop: '10px',
+                          borderTop: '1px solid #e5e7eb',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                          fontSize: '11px',
+                          color: '#374151'
+                        }}>
+                          <span>
+                            {!dailyDateRange.start
+                              ? 'Chọn ngày bắt đầu'
+                              : !dailyDateRange.end
+                              ? `Đang chọn: ${formatDateKeyVN(dailyDateRange.start)}`
+                              : `${formatDateKeyVN(dailyDateRange.start)} - ${formatDateKeyVN(dailyDateRange.end)}`}
+                          </span>
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            <button type="button" className="btn btn-outline" onClick={() => setDailyDateRange({ start: '', end: '' })} style={{ padding: '4px 8px', fontSize: '11px', color: '#111827', background: '#ffffff' }}>Xóa</button>
+                            <button type="button" className="btn btn-primary" onClick={() => setShowDailyDatePicker(false)} style={{ padding: '4px 10px', fontSize: '11px' }}>Xong</button>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  )}
-                </div>
+                    )}
+                  </div>
 
-                {dailyDateRange.start && (
-                  <>
+                  {dailyDateRange.start && (
                     <button
                       type="button"
                       onClick={() => setDailyDateRange({ start: '', end: '' })}
                       style={{
-                        height: '38px',
-                        padding: '0 12px',
-                        borderRadius: '10px',
-                        border: '1px solid #374151',
-                        background: '#262b34',
-                        color: '#f87171',
+                        height: '36px',
+                        padding: '0 10px',
+                        borderRadius: '8px',
+                        border: '1px solid #fecaca',
+                        background: '#fef2f2',
+                        color: '#dc2626',
                         fontSize: '12px',
                         fontWeight: 600,
                         cursor: 'pointer'
                       }}
                     >
-                      ✕ Xóa lọc
+                      ✕ Xóa lọc ngày
                     </button>
-                    <span style={{ fontSize: '13px', color: '#4ade80', fontWeight: 600 }}>
-                      📊 Tổng: <strong>{dailyTotal}</strong> ghi chú
-                    </span>
-                  </>
-                )}
+                  )}
+                </div>
+
+                <span style={{ fontSize: '12px', color: 'var(--text)' }}>
+                  Tổng lượt liên hệ theo ngày: <strong style={{ color: 'var(--text-h)' }}>{dailyTotal}</strong>
+                </span>
               </div>
-            </div>
-            <div className="chart-content" style={{ flexDirection: 'column', alignItems: 'stretch', marginTop: '12px' }}>
-              <BarChartComponent 
-                data={dailyStats} 
-                maxValue={maxDailyValue} 
-                height={340}
+
+              <DailyContactBarChart
+                data={dailyStats}
+                maxValue={maxDailyValue}
+                height={360}
                 formatLabel={(item) => formatDateKeyVN(item.key)}
-                title={`Số lượng ghi chú theo ngày${dailyDateRange.start ? ` (${formatDateKeyVN(dailyDateRange.start)}${dailyDateRange.end ? ` - ${formatDateKeyVN(dailyDateRange.end)}` : ''})` : ''}`}
-                yAxisLabel="Số lượng ghi chú (Đơn)"
+                title={`Số lượt liên hệ theo ngày${dailyDateRange.start ? ` (${formatDateKeyVN(dailyDateRange.start)}${dailyDateRange.end ? ` - ${formatDateKeyVN(dailyDateRange.end)}` : ''})` : ' (30 ngày gần nhất)'}`}
+                yAxisLabel="Số lượt liên hệ (Đơn)"
                 xAxisLabel="Ngày"
-                color="#1f77b4"
+                color="#2563eb"
               />
             </div>
           </div>
@@ -1633,10 +1902,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
     }
   };
 
-  // Xử lý chọn ngày trên lịch:
-  // - Lần 1: chọn 1 ngày (start = dayKey, end = '')
-  // - Lần 2: chọn thêm ngày thứ 2 -> tạo khoảng [start, end]
-  // - Lần 3: bắt đầu chọn lại từ đầu với ngày mới
   const handleSelectCalendarDay = (dayKey) => {
     setDateRange(prev => {
       if (!prev.start || (prev.start && prev.end)) {
@@ -1652,13 +1917,12 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
     });
   };
 
-  // Tạo lưới 42 ô ngày cho tháng đang hiển thị (bắt đầu từ Thứ 2)
   const todayKey = toDateKey(new Date()); 
   const calendarDays = useMemo(() => {
     const year = calendarMonth.getFullYear();
     const month = calendarMonth.getMonth();
     const firstDayOfMonth = new Date(year, month, 1);
-    const startOffset = (firstDayOfMonth.getDay() + 6) % 7; // T2 = 0 ... CN = 6
+    const startOffset = (firstDayOfMonth.getDay() + 6) % 7;
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const prevMonthDays = new Date(year, month, 0).getDate();
 
@@ -1679,7 +1943,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
     return cells;
   }, [calendarMonth]);
 
-  // Hàm fetch dữ liệu có thể gọi lại thủ công (dùng batch proxy)
   const fetchArtistsData = async () => {
     setIsLoading(true);
     setFetchError(false);
@@ -1733,7 +1996,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
           let company = getVal(['entertainment', 'công ty', 'company', 'company name']) || 'Độc lập';
           let workPhone = getVal(['SĐT liên hệ công việc', 'sdt', 'phone', 'workPhone', 'điện thoại']);
 
-          // Kiểm tra và hoán đổi nếu công ty lại nằm ở cột SĐT (dữ liệu sai vị trí)
           const phonePattern = /^[\d\s\+\-\(\)]{7,20}$/;
           if (workPhone && !phonePattern.test(String(workPhone).trim()) && phonePattern.test(String(company).trim())) {
             const temp = company;
@@ -1783,12 +2045,10 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
     }
   };
 
-  // Kết nối và tải đồng thời dữ liệu từ tất cả các Google Sheets Web App URLs
   useEffect(() => {
     fetchArtistsData();
   }, []);
 
-  // Xử lý logic tìm kiếm
   const searchResults = useMemo(() => {
     if (!searchTerm.trim() || searchType === 'status') return [];
     const keyword = searchTerm.toLowerCase().trim();
@@ -1807,7 +2067,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
     }
   }, [searchTerm, searchType, artists]);
 
-  // Gom nhóm theo công ty khi tìm kiếm theo công ty quản lý
   const groupedByCompany = useMemo(() => {
     if (searchType !== 'company' || !searchTerm.trim()) return {};
     const result = {};
@@ -1829,7 +2088,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
     return map;
   }, [artists]);
 
-  // Lọc theo từ khóa + ca sĩ độc lập + ngày/khoảng ngày + trạng thái ủy quyền và sắp xếp thời gian trong tab Tình trạng liên hệ
   const filteredNotes = useMemo(() => {
     const kw = searchTerm.toLowerCase().trim();
 
@@ -1884,7 +2142,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
     return contactNotes.filter(n => n.artistName === selectedItem.name);
   }, [contactNotes, selectedItem]);
 
-  // Tập hợp tên các nghệ sĩ đã có ghi chú (để đổi màu nền)
   const artistsWithNotes = useMemo(() => {
     const map = {};
     contactNotes.forEach(note => {
@@ -1898,7 +2155,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
     return map;
   }, [contactNotes]);
 
-  // Hàm xử lý lưu ghi chú mới từ popup chi tiết nghệ sĩ
   const handleSaveNote = async (e) => {
     e.preventDefault();
     try {
@@ -1914,7 +2170,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
       const created = await createArtistNote(newNote);
       setContactNotes(prev => [created.note, ...prev]);
       setShowNotePopup(false);
-      // Reset form ghi chú
       setNoteContactPerson('');
       setNoteChannel('');
       setNoteChannelValue('');
@@ -1924,7 +2179,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
     }
   };
 
-  // Hàm bật/tắt trạng thái "Đã liên hệ chưa"
   const toggleNoteContactStatus = async (id) => {
     const note = contactNotes.find(n => n.id === id);
     if (!note) return;
@@ -1946,7 +2200,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
     });
   };
 
-  // Hàm xóa ghi chú
   const handleDeleteNote = async (id) => {
     if (window.confirm('Bạn có chắc chắn muốn xóa ghi chú liên hệ này không?')) {
       try {
@@ -1958,7 +2211,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
     }
   };
 
-  // Hàm lưu cập nhật sau khi sửa ghi chú
   const handleUpdateNote = async (e) => {
     e.preventDefault();
     if (!editingNote) return;
@@ -2006,7 +2258,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
 
   return (
     <>
-      {/* Page Header chuẩn CMS */}
       <div className="page-header">
         <div>
           <h1>TRA CỨU THÔNG TIN NGHỆ SĨ</h1>
@@ -2032,7 +2283,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
         </p>
       )}
 
-      {/* Thanh tab lựa chọn phương thức tìm kiếm & Tình trạng liên hệ & Thống kê */}
       <div className="filters-bar artist-filters" style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
         <button 
           type="button"
@@ -2076,7 +2326,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
         </button>
       </div>
 
-      {/* Thanh tìm kiếm chính (ẩn khi ở tab Thống kê nếu không cần hoặc giữ nguyên theo thiết kế) */}
       {searchType !== 'stats' && (
         <div
           className="filters-bar artist-filters"
@@ -2145,7 +2394,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                 🎤 Ca sĩ độc lập
               </button>
 
-              {/* Bộ lọc Ngày tháng năm xổ xuống lịch chọn 1 ngày hoặc 2 ngày */}
               <div ref={datePickerRef} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
                 <button
                   type="button"
@@ -2198,7 +2446,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                       zIndex: 60
                     }}
                   >
-                    {/* Thanh điều hướng tháng / năm */}
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
                       <button
                         type="button"
@@ -2221,7 +2468,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                       </button>
                     </div>
 
-                    {/* Hàng tiêu đề thứ trong tuần */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px', textAlign: 'center', marginBottom: '4px' }}>
                       {WEEKDAY_LABELS.map(dayLabel => (
                         <span key={dayLabel} style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text)', padding: '4px 0' }}>
@@ -2230,7 +2476,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                       ))}
                     </div>
 
-                    {/* Lưới các ngày trong tháng */}
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px' }}>
                       {calendarDays.map(cell => {
                         const isStart = dateRange.start === cell.key;
@@ -2277,7 +2522,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                       })}
                     </div>
 
-                    {/* Hướng dẫn chọn + nút thao tác nhanh */}
                     <div style={{
                       marginTop: '10px',
                       paddingTop: '10px',
@@ -2342,7 +2586,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                 )}
               </div>
 
-              {/* Bộ lọc Trạng thái ủy quyền */}
               <label className="filter-select" style={{ margin: 0 }}>
                 <span>✅ Trạng thái:</span>
                 <select
@@ -2357,7 +2600,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                 </select>
               </label>
 
-              {/* Bộ lọc Nhân viên liên hệ */}
               <label className="filter-select" style={{ margin: 0 }}>
                 <span>👤 :</span>
                 <select
@@ -2373,7 +2615,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                 </select>
               </label>
 
-              {/* Bộ lọc Khó */}
               <label className="filter-select" style={{ margin: 0 }}>
                 <span>⚠️ Khó:</span>
                 <select
@@ -2396,7 +2637,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
         </div>
       )}
 
-      {/* Dòng tóm tắt kết quả sau khi lọc */}
       {(searchType === 'status' || searchType === 'stats' || searchTerm.trim()) && (
         <div style={{ marginTop: '12px', fontSize: '13px', color: 'var(--text)' }}>
           {searchType === 'status' ? (
@@ -2427,17 +2667,14 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
         </div>
       )}
 
-      {/* Khu vực hiển thị kết quả */}
       <div style={{ marginTop: '20px' }}>
         {searchType === 'stats' ? (
-          /* TRANG THỐNG KÊ NGHỆ SĨ */
           <ArtistStatsContent 
             artists={artists} 
             contactNotes={contactNotes} 
             canEdit={canEdit} 
           />
         ) : searchType === 'status' ? (
-          /* BẢNG TÌNH TRẠNG LIÊN HỆ (LỊCH SỬ GHI CHÚ) */
           <div className="table-wrapper">
             {notesLoading ? (
               <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text)' }}>
@@ -2631,12 +2868,9 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
         )}
       </div>
 
-      {/* Modal chi tiết nghệ sĩ & Popup nhập ghi chú bên cạnh */}
       {selectedItem && (
         <div className="modal-overlay" onClick={() => { setSelectedItem(null); setShowNotePopup(false); }}>
           <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start', maxWidth: showNotePopup ? '1080px' : '600px', width: '100%', transition: 'max-width 0.3s ease' }} onClick={e => e.stopPropagation()}>
-            
-            {/* Modal Chi tiết Nghệ Sĩ chính */}
             <div className="modal-card" style={{ flex: '1', maxWidth: '600px', margin: 0 }}>
               <div className="modal-header">
                 <h2>Chi Tiết Thông Tin Nghệ Sĩ</h2>
@@ -2714,7 +2948,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                 </div>
               </div>
 
-              {/* Các nút hành động phía dưới modal chi tiết */}
               <div className="modal-actions" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 {canEdit ? (
                   <button 
@@ -2733,7 +2966,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
               </div>
             </div>
 
-            {/* Popup Nhập Ghi Chú hiện ra bên cạnh */}
             {showNotePopup && (
               <div className="modal-card" style={{ flex: '1', maxWidth: '460px', margin: 0, animation: 'fadeIn 0.2s ease' }}>
                 <div className="modal-header">
@@ -2742,7 +2974,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                 </div>
 
                 <form onSubmit={handleSaveNote} style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '4px' }}>
-                  {/* 1. Người liên hệ */}
                   <div className="login-field">
                     <label>1. Người liên hệ:</label>
                     <select 
@@ -2757,7 +2988,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                     </select>
                   </div>
 
-                  {/* 2. Kênh liên hệ */}
                   <div className="login-field">
                     <label>2. Kênh liên hệ:</label>
                     <select 
@@ -2777,7 +3007,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                     </select>
                   </div>
 
-                  {/* Khi chọn kênh xong sẽ hiện ô input tương ứng */}
                   {noteChannel && (
                     <div className="login-field" style={{ animation: 'fadeIn 0.2s ease' }}>
                       <label>Nhập thông tin ({noteChannel}):</label>
@@ -2791,7 +3020,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                     </div>
                   )}
 
-                  {/* 3. Ghi chú (cho nhập dài, nhiều ký tự) */}
                   <div className="login-field">
                     <label>3. Ghi chú:</label>
                     <textarea 
@@ -2820,12 +3048,10 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                 </form>
               </div>
             )}
-
           </div>
         </div>
       )}
 
-      {/* Modal Sửa Ghi Chú (từ tab Tình trạng liên hệ) */}
       {editingNote && (
         <div className="modal-overlay" onClick={() => setEditingNote(null)}>
           <div className="modal-card" style={{ maxWidth: '460px' }} onClick={e => e.stopPropagation()}>
