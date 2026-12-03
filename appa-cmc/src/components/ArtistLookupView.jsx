@@ -1567,190 +1567,191 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
               />
             </div>
 
-            {/* Biểu đồ tròn */}
-            <div className="chart-content">
-              <div className="chart-visual">
-                <DonutChart data={mergedStats} total={mergedTotal} size={220} holeSize={140} />
-              </div>
-              <Legend items={mergedStats} total={mergedTotal} columns={2} />
-            </div>
+            <div className="contact-charts-row">
+              {/* Biểu đồ tròn */}
+              <section className="contact-donut-panel">
+                <h4 className="contact-chart-title">
+                  Biểu đồ tròn thống kê theo {contactChartMode === 'person' ? 'Người liên hệ' : 'Tình trạng liên hệ'}
+                </h4>
+                <div className="chart-content contact-donut-content">
+                  <div className="chart-visual">
+                    <DonutChart data={mergedStats} total={mergedTotal} size={220} holeSize={140} />
+                  </div>
+                  <Legend items={mergedStats} total={mergedTotal} columns={1} />
+                </div>
+              </section>
 
-            <PersonContactBreakdown personBreakdown={personBreakdown} />
-
-            {/* Biểu đồ cột theo ngày trên nền trắng */}
-            <div
-              style={{
-                marginTop: '20px',
-                paddingTop: '18px',
-                borderTop: '1px solid var(--border)',
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '12px',
-                  flexWrap: 'wrap',
-                  marginBottom: '12px',
-                }}
-              >
-                <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <div className="date-picker-wrapper" style={{ position: 'relative' }} ref={dailyDatePickerRef}>
-                    <button
-                      type="button"
-                      onClick={() => setShowDailyDatePicker(!showDailyDatePicker)}
-                      aria-expanded={showDailyDatePicker}
-                      aria-haspopup="dialog"
-                      style={{
-                        minWidth: '230px',
-                        height: '36px',
-                        padding: '0 12px',
-                        borderRadius: '8px',
-                        border: dailyDateRange.start ? '1px solid #2563eb' : '1px solid #d1d5db',
-                        background: dailyDateRange.start ? '#eff6ff' : '#ffffff',
-                        color: '#111827',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '8px',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      <span>
-                        {dailyDateRange.start
-                          ? dailyDateRange.end
-                            ? `${formatDateKeyVN(dailyDateRange.start)} → ${formatDateKeyVN(dailyDateRange.end)}`
-                            : formatDateKeyVN(dailyDateRange.start)
-                          : 'Chọn khoảng ngày...'}
-                      </span>
-                      <span style={{ fontSize: '13px' }}>📅</span>
-                    </button>
-
-                    {showDailyDatePicker && (
-                      <div
-                        className="date-picker-dropdown"
+              {/* Biểu đồ cột theo ngày trên nền trắng */}
+              <section className="contact-daily-panel">
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '12px',
+                    flexWrap: 'wrap',
+                    marginBottom: '12px',
+                  }}
+                >
+                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <div className="date-picker-wrapper" style={{ position: 'relative' }} ref={dailyDatePickerRef}>
+                      <button
+                        type="button"
+                        onClick={() => setShowDailyDatePicker(!showDailyDatePicker)}
+                        aria-expanded={showDailyDatePicker}
+                        aria-haspopup="dialog"
                         style={{
-                          position: 'absolute',
-                          top: 'calc(100% + 8px)',
-                          left: 0,
-                          width: '300px',
-                          background: '#ffffff',
-                          border: '1px solid #d1d5db',
-                          borderRadius: '14px',
-                          boxShadow: '0 10px 28px rgba(15, 23, 42, 0.16)',
-                          padding: '14px',
-                          zIndex: 60,
-                          color: '#111827'
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                          <button
-                            type="button"
-                            className="icon-btn table-icon-btn"
-                            onClick={() => setDailyCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))}
-                            title="Tháng trước"
-                            style={{ color: '#111827', background: '#f9fafb' }}
-                          >
-                            ‹
-                          </button>
-                          <strong style={{ fontSize: '14px', color: '#111827' }}>
-                            Tháng {dailyCalendarMonth.getMonth() + 1} / {dailyCalendarMonth.getFullYear()}
-                          </strong>
-                          <button
-                            type="button"
-                            className="icon-btn table-icon-btn"
-                            onClick={() => setDailyCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))}
-                            title="Tháng sau"
-                            style={{ color: '#111827', background: '#f9fafb' }}
-                          >
-                            ›
-                          </button>
-                        </div>
-
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px', textAlign: 'center', marginBottom: '4px' }}>
-                          {WEEKDAY_LABELS.map(dayLabel => (
-                            <span key={dayLabel} style={{ fontSize: '11px', fontWeight: 700, color: '#4b5563', padding: '4px 0' }}>
-                              {dayLabel}
-                            </span>
-                          ))}
-                        </div>
-
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px' }}>
-                          {generateCalendarCells(
-                            dailyCalendarMonth.getFullYear(),
-                            dailyCalendarMonth.getMonth(),
-                            dailyDateRange,
-                            setDailyDateRange
-                          )}
-                        </div>
-
-                        <div style={{
-                          marginTop: '10px',
-                          paddingTop: '10px',
-                          borderTop: '1px solid #e5e7eb',
-                          display: 'flex',
+                          minWidth: '230px',
+                          height: '36px',
+                          padding: '0 12px',
+                          borderRadius: '8px',
+                          border: dailyDateRange.start ? '1px solid #2563eb' : '1px solid #d1d5db',
+                          background: dailyDateRange.start ? '#eff6ff' : '#ffffff',
+                          color: '#111827',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'space-between',
                           gap: '8px',
-                          fontSize: '11px',
-                          color: '#374151'
-                        }}>
-                          <span>
-                            {!dailyDateRange.start
-                              ? 'Chọn ngày bắt đầu'
-                              : !dailyDateRange.end
-                              ? `Đang chọn: ${formatDateKeyVN(dailyDateRange.start)}`
-                              : `${formatDateKeyVN(dailyDateRange.start)} - ${formatDateKeyVN(dailyDateRange.end)}`}
-                          </span>
-                          <div style={{ display: 'flex', gap: '6px' }}>
-                            <button type="button" className="btn btn-outline" onClick={() => setDailyDateRange({ start: '', end: '' })} style={{ padding: '4px 8px', fontSize: '11px', color: '#111827', background: '#ffffff' }}>Xóa</button>
-                            <button type="button" className="btn btn-primary" onClick={() => setShowDailyDatePicker(false)} style={{ padding: '4px 10px', fontSize: '11px' }}>Xong</button>
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <span>
+                          {dailyDateRange.start
+                            ? dailyDateRange.end
+                              ? `${formatDateKeyVN(dailyDateRange.start)} → ${formatDateKeyVN(dailyDateRange.end)}`
+                              : formatDateKeyVN(dailyDateRange.start)
+                            : 'Chọn khoảng ngày...'}
+                        </span>
+                        <span style={{ fontSize: '13px' }}>📅</span>
+                      </button>
+
+                      {showDailyDatePicker && (
+                        <div
+                          className="date-picker-dropdown"
+                          style={{
+                            position: 'absolute',
+                            top: 'calc(100% + 8px)',
+                            left: 0,
+                            width: '300px',
+                            background: '#ffffff',
+                            border: '1px solid #d1d5db',
+                            borderRadius: '14px',
+                            boxShadow: '0 10px 28px rgba(15, 23, 42, 0.16)',
+                            padding: '14px',
+                            zIndex: 60,
+                            color: '#111827'
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                            <button
+                              type="button"
+                              className="icon-btn table-icon-btn"
+                              onClick={() => setDailyCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))}
+                              title="Tháng trước"
+                              style={{ color: '#111827', background: '#f9fafb' }}
+                            >
+                              ‹
+                            </button>
+                            <strong style={{ fontSize: '14px', color: '#111827' }}>
+                              Tháng {dailyCalendarMonth.getMonth() + 1} / {dailyCalendarMonth.getFullYear()}
+                            </strong>
+                            <button
+                              type="button"
+                              className="icon-btn table-icon-btn"
+                              onClick={() => setDailyCalendarMonth(prev => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))}
+                              title="Tháng sau"
+                              style={{ color: '#111827', background: '#f9fafb' }}
+                            >
+                              ›
+                            </button>
+                          </div>
+
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px', textAlign: 'center', marginBottom: '4px' }}>
+                            {WEEKDAY_LABELS.map(dayLabel => (
+                              <span key={dayLabel} style={{ fontSize: '11px', fontWeight: 700, color: '#4b5563', padding: '4px 0' }}>
+                                {dayLabel}
+                              </span>
+                            ))}
+                          </div>
+
+                          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '2px' }}>
+                            {generateCalendarCells(
+                              dailyCalendarMonth.getFullYear(),
+                              dailyCalendarMonth.getMonth(),
+                              dailyDateRange,
+                              setDailyDateRange
+                            )}
+                          </div>
+
+                          <div style={{
+                            marginTop: '10px',
+                            paddingTop: '10px',
+                            borderTop: '1px solid #e5e7eb',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '8px',
+                            fontSize: '11px',
+                            color: '#374151'
+                          }}>
+                            <span>
+                              {!dailyDateRange.start
+                                ? 'Chọn ngày bắt đầu'
+                                : !dailyDateRange.end
+                                ? `Đang chọn: ${formatDateKeyVN(dailyDateRange.start)}`
+                                : `${formatDateKeyVN(dailyDateRange.start)} - ${formatDateKeyVN(dailyDateRange.end)}`}
+                            </span>
+                            <div style={{ display: 'flex', gap: '6px' }}>
+                              <button type="button" className="btn btn-outline" onClick={() => setDailyDateRange({ start: '', end: '' })} style={{ padding: '4px 8px', fontSize: '11px', color: '#111827', background: '#ffffff' }}>Xóa</button>
+                              <button type="button" className="btn btn-primary" onClick={() => setShowDailyDatePicker(false)} style={{ padding: '4px 10px', fontSize: '11px' }}>Xong</button>
+                            </div>
                           </div>
                         </div>
-                      </div>
+                      )}
+                    </div>
+
+                    {dailyDateRange.start && (
+                      <button
+                        type="button"
+                        onClick={() => setDailyDateRange({ start: '', end: '' })}
+                        style={{
+                          height: '36px',
+                          padding: '0 10px',
+                          borderRadius: '8px',
+                          border: '1px solid #fecaca',
+                          background: '#fef2f2',
+                          color: '#dc2626',
+                          fontSize: '12px',
+                          fontWeight: 600,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        ✕ Xóa lọc ngày
+                      </button>
                     )}
                   </div>
 
-                  {dailyDateRange.start && (
-                    <button
-                      type="button"
-                      onClick={() => setDailyDateRange({ start: '', end: '' })}
-                      style={{
-                        height: '36px',
-                        padding: '0 10px',
-                        borderRadius: '8px',
-                        border: '1px solid #fecaca',
-                        background: '#fef2f2',
-                        color: '#dc2626',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        cursor: 'pointer'
-                      }}
-                    >
-                      ✕ Xóa lọc ngày
-                    </button>
-                  )}
+                  <span style={{ fontSize: '12px', color: 'var(--text)' }}>
+                    Tổng lượt liên hệ theo ngày: <strong style={{ color: 'var(--text-h)' }}>{dailyTotal}</strong>
+                  </span>
                 </div>
 
-                <span style={{ fontSize: '12px', color: 'var(--text)' }}>
-                  Tổng lượt liên hệ theo ngày: <strong style={{ color: 'var(--text-h)' }}>{dailyTotal}</strong>
-                </span>
-              </div>
-
-              <DailyContactBarChart
-                data={dailyStats}
-                maxValue={maxDailyValue}
-                height={360}
-                formatLabel={(item) => formatDateKeyVN(item.key)}
-                title={`Số lượt liên hệ theo ngày${dailyDateRange.start ? ` (${formatDateKeyVN(dailyDateRange.start)}${dailyDateRange.end ? ` - ${formatDateKeyVN(dailyDateRange.end)}` : ''})` : ' (30 ngày gần nhất)'}`}
-                yAxisLabel="Số lượt liên hệ (Đơn)"
-                xAxisLabel="Ngày"
-                color="#2563eb"
-              />
+                <DailyContactBarChart
+                  data={dailyStats}
+                  maxValue={maxDailyValue}
+                  height={360}
+                  formatLabel={(item) => formatDateKeyVN(item.key)}
+                  title={`Số lượt liên hệ theo ngày${dailyDateRange.start ? ` (${formatDateKeyVN(dailyDateRange.start)}${dailyDateRange.end ? ` - ${formatDateKeyVN(dailyDateRange.end)}` : ''})` : ' (30 ngày gần nhất)'}`}
+                  yAxisLabel="Số lượt liên hệ (Đơn)"
+                  xAxisLabel="Ngày"
+                  color="#2563eb"
+                />
+              </section>
             </div>
+
+            <PersonContactBreakdown personBreakdown={personBreakdown} />
           </div>
         )}
       </section>
