@@ -82,22 +82,13 @@ const CONTACT_STATUS_LABELS = {
   unauthorized: 'Chưa ủy quyền',
 }
 
-const CHANNEL_COLORS = {
-  'Số điện thoại': 'var(--orange)',
-  'Email': 'var(--green)',
-  'Zalo': 'var(--blue)',
-  'Messenger': 'var(--purple)',
-  'Khác': 'var(--teal)',
-  'Chưa xác định': 'var(--gray)',
-}
-
-const FALLBACK_CHANNEL_PALETTE = [
+const PERSON_CHART_PALETTE = [
   'var(--blue)',
-  'var(--green)',
-  'var(--orange)',
   'var(--purple)',
   'var(--teal)',
   'var(--pink)',
+  'var(--green)',
+  'var(--orange)',
   'var(--red)',
 ]
 
@@ -711,62 +702,107 @@ function computeContactChartStats({
   contactNotes,
   statusSelections,
   personSelections,
-  channelSelections,
   personOptions,
-  channelOptions,
 }) {
   const selectedPersons = personOptions.filter((p) => personSelections[p] !== false)
-  const selectedChannels = channelOptions.filter((c) => channelSelections[c] !== false)
-
-  const hasStatusFilter =
+  const hasStatusSelected =
     statusSelections.authorized !== false || statusSelections.unauthorized !== false
 
-  const matchesStatus = (note) => {
-    if (!hasStatusFilter) return true
-    if (note.isContacted) return statusSelections.authorized !== false
-    return statusSelections.unauthorized !== false
-  }
-
-  const matchesChannel = (note) => {
-    if (selectedChannels.length === 0) return false
-    const ch = note.channel || 'Chưa xác định'
-    return channelSelections[ch] !== false
-  }
-
-  // Không tích "Người liên hệ" nào -> thống kê theo Kênh liên hệ đang sử dụng
+  // 1. Nếu bỏ hết chọn ở "Người liên hệ": chỉ hiện Đã ủy quyền và Chưa ủy quyền
   if (selectedPersons.length === 0) {
-    const channelCounts = {}
-    selectedChannels.forEach((ch) => {
-      channelCounts[ch] = 0
-    })
+    let authorizedCount = 0
+    let unauthorizedCount = 0
 
     contactNotes.forEach((note) => {
-      if (!matchesStatus(note)) return
-      if (!matchesChannel(note)) return
-      const ch = note.channel || 'Chưa xác định'
-      channelCounts[ch] = (channelCounts[ch] || 0) + 1
+      if (note.isContacted) {
+        if (hasStatusSelected && statusSelections.authorized === false) return
+        authorizedCount += 1
+      } else {
+        if (hasStatusSelected && statusSelections.unauthorized === false) return
+        unauthorizedCount += 1
+      }
     })
 
-    const items = selectedChannels
-      .map((ch, idx) => ({
-        key: `channel-${ch}`,
-        label: ch,
-        value: channelCounts[ch] || 0,
-        color: CHANNEL_COLORS[ch] || FALLBACK_CHANNEL_PALETTE[idx % FALLBACK_CHANNEL_PALETTE.length],
-      }))
-      .filter((item) => item.value > 0)
-      .sort((a, b) => b.value - a.value)
+    const items = []
+    if (authorizedCount > 0) {
+      items.push({
+        key: 'status-authorized',
+        label: CONTACT_STATUS_LABELS.authorized,
+        value: authorizedCount,
+        color: CONTACT_STATUS_COLORS.authorized,
+      })
+    }
+    if (unauthorizedCount > 0) {
+      items.push({
+        key: 'status-unauthorized',
+        label: CONTACT_STATUS_LABELS.unauthorized,
+        value: unauthorizedCount,
+        color: CONTACT_STATUS_COLORS.unauthorized,
+      })
+    }
 
     const total = items.reduce((sum, item) => sum + item.value, 0)
     return {
-      mode: 'channel',
-      items,
+      mode: 'status',
+      items: items.sort((a, b) => b.value - a.value),
       total,
       personBreakdown: [],
     }
   }
 
-  // Có tích từ 1 Người liên hệ trở lên -> thống kê theo Tình trạng liên hệ
+  // 2. Nếu bỏ hết chọn ở "Tình trạng": thống kê số liên hệ của những người liên hệ được chọn
+  if (!hasStatusSelected) {
+    const personCounts = {}
+    selectedPersons.forEach((p) => {
+      personCounts[p] = 0
+    })
+
+    const perPersonMap = {}
+    selectedPersons.forEach((p) => {
+      perPersonMap[p] = { person: p, totalContacted: 0, authorized: 0, unauthorized: 0 }
+    })
+
+    contactNotes.forEach((note) => {
+      const person = normalizePersonName(note.contactPerson)
+      if (personSelections[person] === false) return
+      if (!Object.prototype.hasOwnProperty.call(personCounts, person)) return
+
+      personCounts[person] += 1
+      perPersonMap[person].totalContacted += 1
+      if (note.isContacted) {
+        perPersonMap[person].authorized += 1
+      } else {
+        perPersonMap[person].unauthorized += 1
+      }
+    })
+
+    const items = selectedPersons
+      .map((person, idx) => ({
+        key: `person-${person}`,
+        label: person,
+        value: personCounts[person] || 0,
+        color: PERSON_CHART_PALETTE[idx % PERSON_CHART_PALETTE.length],
+      }))
+      .filter((item) => item.value > 0)
+      .sort((a, b) => b.value - a.value)
+
+    const total = items.reduce((sum, item) => sum + item.value, 0)
+    const personBreakdown =
+      selectedPersons.length >= 2
+        ? selectedPersons
+            .map((p) => perPersonMap[p])
+            .sort((a, b) => b.totalContacted - a.totalContacted)
+        : []
+
+    return {
+      mode: 'person',
+      items,
+      total,
+      personBreakdown,
+    }
+  }
+
+  // 3. Có chọn cả Tình trạng và Người liên hệ: thống kê theo Tình trạng liên hệ
   let authorizedCount = 0
   let unauthorizedCount = 0
   const perPersonMap = {}
@@ -777,7 +813,6 @@ function computeContactChartStats({
   contactNotes.forEach((note) => {
     const person = normalizePersonName(note.contactPerson)
     if (personSelections[person] === false) return
-    if (!matchesChannel(note)) return
 
     if (perPersonMap[person]) {
       perPersonMap[person].totalContacted += 1
@@ -832,16 +867,13 @@ function computeContactChartStats({
   }
 }
 
-// ===== BẢNG BỘ LỌC 3 CỘT: TÌNH TRẠNG | NGƯỜI LIÊN HỆ | KÊNH LIÊN HỆ =====
+// ===== BẢNG BỘ LỌC 2 CỘT: TÌNH TRẠNG | NGƯỜI LIÊN HỆ =====
 function ContactFilterTable({
   statusSelections,
   setStatusSelections,
   personSelections,
   setPersonSelections,
-  channelSelections,
-  setChannelSelections,
   personOptions,
-  channelOptions,
   filteredTotal,
   rawTotal,
   mode,
@@ -850,17 +882,21 @@ function ContactFilterTable({
     setPersonSelections(Object.fromEntries(personOptions.map((p) => [p, checked])))
   }
 
-  const toggleAllChannels = (checked) => {
-    setChannelSelections(Object.fromEntries(channelOptions.map((c) => [c, checked])))
-  }
-
   const allPersonsChecked =
     personOptions.length > 0 && personOptions.every((p) => personSelections[p] !== false)
-  const allChannelsChecked =
-    channelOptions.length > 0 && channelOptions.every((c) => channelSelections[c] !== false)
+
+  const allStatusesChecked =
+    statusSelections.authorized !== false && statusSelections.unauthorized !== false
+
+  const toggleAllStatuses = (checked) => {
+    setStatusSelections({
+      authorized: checked,
+      unauthorized: checked,
+    })
+  }
 
   return (
-    <div style={{ flex: '1 1 560px', minWidth: '320px', maxWidth: '820px' }}>
+    <div style={{ flex: '1 1 520px', minWidth: '300px', maxWidth: '760px' }}>
       <div
         style={{
           border: '1px solid var(--border)',
@@ -881,7 +917,7 @@ function ContactFilterTable({
             <tr style={{ background: 'var(--panel)', borderBottom: '1px solid var(--border)' }}>
               <th
                 style={{
-                  width: '26%',
+                  width: '34%',
                   padding: '8px 10px',
                   textAlign: 'left',
                   fontWeight: 700,
@@ -889,16 +925,33 @@ function ContactFilterTable({
                   borderRight: '1px solid var(--border)',
                 }}
               >
-                Tình trạng
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                  <span>Tình trạng</span>
+                  <button
+                    type="button"
+                    onClick={() => toggleAllStatuses(!allStatusesChecked)}
+                    style={{
+                      border: '1px solid var(--border)',
+                      background: 'var(--bg)',
+                      color: 'var(--purple)',
+                      borderRadius: '5px',
+                      padding: '1px 6px',
+                      fontSize: '10px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {allStatusesChecked ? 'Bỏ hết' : 'Tất cả'}
+                  </button>
+                </div>
               </th>
               <th
                 style={{
-                  width: '42%',
+                  width: '66%',
                   padding: '8px 10px',
                   textAlign: 'left',
                   fontWeight: 700,
                   color: 'var(--text-h)',
-                  borderRight: '1px solid var(--border)',
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
@@ -919,37 +972,6 @@ function ContactFilterTable({
                       }}
                     >
                       {allPersonsChecked ? 'Bỏ hết' : 'Tất cả'}
-                    </button>
-                  )}
-                </div>
-              </th>
-              <th
-                style={{
-                  width: '32%',
-                  padding: '8px 10px',
-                  textAlign: 'left',
-                  fontWeight: 700,
-                  color: 'var(--text-h)',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-                  <span>Kênh liên hệ</span>
-                  {channelOptions.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => toggleAllChannels(!allChannelsChecked)}
-                      style={{
-                        border: '1px solid var(--border)',
-                        background: 'var(--bg)',
-                        color: 'var(--purple)',
-                        borderRadius: '5px',
-                        padding: '1px 6px',
-                        fontSize: '10px',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {allChannelsChecked ? 'Bỏ hết' : 'Tất cả'}
                     </button>
                   )}
                 </div>
@@ -1013,13 +1035,12 @@ function ContactFilterTable({
                 style={{
                   verticalAlign: 'top',
                   padding: '8px 10px',
-                  borderRight: '1px solid var(--border)',
                 }}
               >
                 <div
                   style={{
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(145px, 1fr))',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))',
                     gap: '5px 8px',
                     maxHeight: '115px',
                     overflowY: 'auto',
@@ -1053,50 +1074,6 @@ function ContactFilterTable({
                   ))}
                 </div>
               </td>
-
-              <td
-                style={{
-                  verticalAlign: 'top',
-                  padding: '8px 10px',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))',
-                    gap: '5px 8px',
-                    maxHeight: '115px',
-                    overflowY: 'auto',
-                  }}
-                >
-                  {channelOptions.map((channel) => (
-                    <label
-                      key={channel}
-                      title={channel}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        cursor: 'pointer',
-                        color: 'var(--text-h)',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={channelSelections[channel] !== false}
-                        onChange={(e) =>
-                          setChannelSelections((prev) => ({ ...prev, [channel]: e.target.checked }))
-                        }
-                        style={{ width: '14px', height: '14px', flexShrink: 0, accentColor: 'var(--purple)' }}
-                      />
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {channel}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </td>
             </tr>
           </tbody>
         </table>
@@ -1114,9 +1091,9 @@ function ContactFilterTable({
         }}
       >
         <span style={{ fontStyle: 'italic' }}>
-          {mode === 'channel'
-            ? '💡 Chưa chọn người liên hệ → biểu đồ tròn đang thống kê theo Kênh liên hệ'
-            : '💡 Biểu đồ tròn đang thống kê theo Tình trạng liên hệ'}
+          {mode === 'person'
+            ? '💡 Đã bỏ chọn Tình trạng → biểu đồ tròn đang thống kê số liên hệ theo Người liên hệ'
+            : '💡 Biểu đồ tròn đang thống kê theo Tình trạng liên hệ (Đã ủy quyền / Chưa ủy quyền)'}
         </span>
         <span>
           📊 Hiển thị: <strong style={{ color: 'var(--text-h)' }}>{filteredTotal}</strong> / {rawTotal} liên hệ
@@ -1239,23 +1216,16 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
     other: true,
   })
 
-  // Filter state cho biểu đồ liên hệ (3 cột: Tình trạng | Người liên hệ | Kênh liên hệ)
+  // Filter state cho biểu đồ liên hệ (2 cột: Tình trạng | Người liên hệ)
   const [statusSelections, setStatusSelections] = useState({
     authorized: true,
     unauthorized: true,
   })
   const [personSelections, setPersonSelections] = useState({})
-  const [channelSelections, setChannelSelections] = useState({})
 
   const personOptions = useMemo(() => {
     const set = new Set()
     contactNotes.forEach((note) => set.add(normalizePersonName(note.contactPerson)))
-    return Array.from(set)
-  }, [contactNotes])
-
-  const channelOptions = useMemo(() => {
-    const set = new Set()
-    contactNotes.forEach((note) => set.add(note.channel || 'Chưa xác định'))
     return Array.from(set)
   }, [contactNotes])
 
@@ -1268,16 +1238,6 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
       return next
     })
   }, [personOptions])
-
-  useEffect(() => {
-    setChannelSelections((prev) => {
-      const next = {}
-      channelOptions.forEach((c) => {
-        next[c] = prev[c] !== undefined ? prev[c] : true
-      })
-      return next
-    })
-  }, [channelOptions])
 
   const artistTypeStats = useMemo(() => {
     const counts = {}
@@ -1328,18 +1288,16 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
     return counts
   }, [contactNotes])
 
-  // Biểu đồ tròn (giữ nguyên logic ban đầu)
+  // Biểu đồ tròn
   const { mode: contactChartMode, items: mergedStats, total: mergedTotal, personBreakdown } = useMemo(
     () =>
       computeContactChartStats({
         contactNotes,
         statusSelections,
         personSelections,
-        channelSelections,
         personOptions,
-        channelOptions,
       }),
-    [contactNotes, statusSelections, personSelections, channelSelections, personOptions, channelOptions]
+    [contactNotes, statusSelections, personSelections, personOptions]
   )
 
   // Date range state cho biểu đồ cột theo ngày
@@ -1362,7 +1320,7 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [showDailyDatePicker])
 
-  // Lọc ghi chú theo Tình trạng ủy quyền + Người liên hệ + Kênh liên hệ cho biểu đồ cột theo ngày
+  // Lọc ghi chú theo Tình trạng ủy quyền + Người liên hệ cho biểu đồ cột theo ngày
   const filteredContactNotes = useMemo(() => {
     const hasStatusFilter =
       statusSelections.authorized !== false || statusSelections.unauthorized !== false
@@ -1376,12 +1334,9 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
       const person = normalizePersonName(note.contactPerson)
       if (personSelections[person] === false) return false
 
-      const channel = note.channel || 'Chưa xác định'
-      if (channelSelections[channel] === false) return false
-
       return true
     })
-  }, [contactNotes, statusSelections, personSelections, channelSelections])
+  }, [contactNotes, statusSelections, personSelections])
 
   // Dữ liệu biểu đồ cột theo từng ngày liên tục (kèm danh sách ai đã liên hệ trong ngày)
   const { dailyStats, dailyTotal, maxDailyValue } = useMemo(() => {
@@ -1569,7 +1524,7 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
           </div>
         </div>
 
-        {/* Khối 2: Biểu đồ tròn ban đầu + Biểu đồ cột theo ngày */}
+        {/* Khối 2: Biểu đồ tròn + Biểu đồ cột theo ngày */}
         {contactNotes.length > 0 && (
           <div className="chart-card">
             <div
@@ -1585,12 +1540,12 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
               <div style={{ flex: '0 1 320px', minWidth: '240px' }}>
                 <h3>
                   <UserCheck size={20} style={{ marginRight: '8px', verticalAlign: 'middle', color: 'var(--blue)' }} />
-                  2. Thống kê liên hệ (Ủy quyền, Người liên hệ, Kênh) &amp; theo Ngày
+                  2. Thống kê liên hệ (Ủy quyền &amp; Người liên hệ) &amp; theo Ngày
                 </h3>
                 <p className="chart-desc">
-                  {contactChartMode === 'channel' ? (
+                  {contactChartMode === 'person' ? (
                     <>
-                      Biểu đồ tròn thống kê theo <strong>Kênh liên hệ</strong>; biểu đồ cột bên dưới theo dõi lượt liên hệ và người liên hệ từng ngày.
+                      Biểu đồ tròn thống kê số liên hệ theo <strong>Người liên hệ</strong>; biểu đồ cột bên dưới theo dõi lượt liên hệ và người liên hệ từng ngày.
                     </>
                   ) : (
                     <>
@@ -1605,17 +1560,14 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
                 setStatusSelections={setStatusSelections}
                 personSelections={personSelections}
                 setPersonSelections={setPersonSelections}
-                channelSelections={channelSelections}
-                setChannelSelections={setChannelSelections}
                 personOptions={personOptions}
-                channelOptions={channelOptions}
                 filteredTotal={mergedTotal}
                 rawTotal={contactNotes.length}
                 mode={contactChartMode}
               />
             </div>
 
-            {/* Biểu đồ tròn ban đầu */}
+            {/* Biểu đồ tròn */}
             <div className="chart-content">
               <div className="chart-visual">
                 <DonutChart data={mergedStats} total={mergedTotal} size={220} holeSize={140} />
