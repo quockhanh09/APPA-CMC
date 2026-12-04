@@ -153,6 +153,12 @@ function DailyContactBarChart({
   xAxisLabel = 'Ngày'
 }) {
   const [hoveredIndex, setHoveredIndex] = useState(-1)
+  const [selectedIndex, setSelectedIndex] = useState(-1)
+
+  // Reset lựa chọn cột khi dữ liệu biểu đồ thay đổi (vd: đổi khoảng ngày lọc)
+  useEffect(() => {
+    setSelectedIndex(-1)
+  }, [data])
 
   if (!data.length || maxValue === 0) {
     return (
@@ -227,7 +233,7 @@ function DailyContactBarChart({
           </div>
         )}
         <span style={{ fontSize: '12px', color: '#4b5563' }}>
-          Di chuột vào từng cột để xem danh sách người liên hệ trong ngày
+          Di chuột để xem nhanh, nhấn vào cột để xem chi tiết danh sách người liên hệ trong ngày
         </span>
       </div>
 
@@ -336,6 +342,7 @@ function DailyContactBarChart({
             {/* Các cột dữ liệu theo từng ngày */}
             {formattedData.map((item, index) => {
               const isHighlighted = hoveredIndex === index
+              const isSelected = selectedIndex === index
 
               return (
                 <div
@@ -354,6 +361,11 @@ function DailyContactBarChart({
                   }}
                   onMouseEnter={() => setHoveredIndex(index)}
                   onMouseLeave={() => setHoveredIndex(-1)}
+                  onClick={() => setSelectedIndex((prev) => (prev === index ? -1 : index))}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={isSelected}
+                  title={`Nhấn để xem chi tiết người liên hệ ngày ${item.formattedLabel}`}
                 >
                   {/* Thanh cột mọc từ đáy lên */}
                   <div
@@ -362,9 +374,10 @@ function DailyContactBarChart({
                       maxWidth: formattedData.length > 20 ? '22px' : '40px',
                       height: `${item.barHeight}%`,
                       minHeight: item.value > 0 ? '4px' : 0,
-                      background: isHighlighted ? '#1d4ed8' : color,
+                      background: isSelected ? '#0f3fad' : (isHighlighted ? '#1d4ed8' : color),
                       borderRadius: '4px 4px 0 0',
                       position: 'relative',
+                      boxShadow: isSelected ? '0 0 0 2px #93c5fd' : 'none',
                       transition: 'height 0.25s ease, background 0.15s ease'
                     }}
                   >
@@ -490,6 +503,98 @@ function DailyContactBarChart({
           </div>
         </div>
       </div>
+
+      {/* Bảng chi tiết người liên hệ trong ngày khi nhấn chọn 1 cột */}
+      {selectedIndex !== -1 && formattedData[selectedIndex] && (
+        <div
+          style={{
+            marginTop: '16px',
+            paddingTop: '14px',
+            borderTop: '1px solid #e5e7eb',
+          }}
+        >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              flexWrap: 'wrap',
+              marginBottom: '10px',
+            }}
+          >
+            <div style={{ fontSize: '13px', fontWeight: 700, color: '#111827' }}>
+              📅 Chi tiết ngày {formattedData[selectedIndex].formattedLabel}: {formattedData[selectedIndex].value} lượt liên hệ
+              {formattedData[selectedIndex].people.length > 0
+                ? ` bởi ${formattedData[selectedIndex].people.length} người liên hệ`
+                : ''}
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedIndex(-1)}
+              style={{
+                border: '1px solid #d1d5db',
+                background: '#f9fafb',
+                borderRadius: '6px',
+                padding: '3px 10px',
+                fontSize: '11px',
+                fontWeight: 600,
+                color: '#374151',
+                cursor: 'pointer',
+              }}
+            >
+              Đóng ✕
+            </button>
+          </div>
+
+          {formattedData[selectedIndex].people.length === 0 ? (
+            <div style={{ fontSize: '12px', color: '#6b7280', fontStyle: 'italic' }}>
+              Không có người liên hệ trong ngày này.
+            </div>
+          ) : (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',
+                gap: '10px',
+              }}
+            >
+              {formattedData[selectedIndex].people.map((p) => (
+                <div
+                  key={p.name}
+                  style={{
+                    background: '#f9fafb',
+                    border: '1px solid #e5e7eb',
+                    borderRadius: '10px',
+                    padding: '10px 12px',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '8px',
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      color: '#111827',
+                      marginBottom: '6px',
+                    }}
+                  >
+                    <span>{p.name}</span>
+                    <span style={{ color: '#1d4ed8' }}>{p.artists.length} nghệ sĩ ({p.count} lượt)</span>
+                  </div>
+                  <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '11px', color: '#374151', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    {p.artists.map((artistName) => (
+                      <li key={artistName}>{artistName}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Nhãn trục X ở góc dưới phải */}
       <div
@@ -1006,7 +1111,7 @@ function ContactFilterTable({
                       }
                       style={{ width: '14px', height: '14px', accentColor: 'var(--green)' }}
                     />
-                    <span>✅ {CONTACT_STATUS_LABELS.authorized}</span>
+                    <span> {CONTACT_STATUS_LABELS.authorized}</span>
                   </label>
                   <label
                     style={{
@@ -1026,7 +1131,7 @@ function ContactFilterTable({
                       }
                       style={{ width: '14px', height: '14px', accentColor: 'var(--orange)' }}
                     />
-                    <span>❌ {CONTACT_STATUS_LABELS.unauthorized}</span>
+                    <span> {CONTACT_STATUS_LABELS.unauthorized}</span>
                   </label>
                 </div>
               </td>
@@ -1356,12 +1461,17 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
       if (!noteDate) return
 
       const personName = normalizePersonName(note.contactPerson)
+      const artistName = note.artistName || 'Chưa xác định'
 
       if (!dayMap[noteDate]) {
         dayMap[noteDate] = { count: 0, peopleMap: {} }
       }
       dayMap[noteDate].count += 1
-      dayMap[noteDate].peopleMap[personName] = (dayMap[noteDate].peopleMap[personName] || 0) + 1
+      if (!dayMap[noteDate].peopleMap[personName]) {
+        dayMap[noteDate].peopleMap[personName] = { count: 0, artistSet: new Set() }
+      }
+      dayMap[noteDate].peopleMap[personName].count += 1
+      dayMap[noteDate].peopleMap[personName].artistSet.add(artistName)
     })
 
     let dateKeys = []
@@ -1375,7 +1485,7 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
     const stats = dateKeys.map((dateKey) => {
       const entry = dayMap[dateKey] || { count: 0, peopleMap: {} }
       const people = Object.entries(entry.peopleMap)
-        .map(([name, count]) => ({ name, count }))
+        .map(([name, info]) => ({ name, count: info.count, artists: Array.from(info.artistSet).sort((a, b) => a.localeCompare(b, 'vi')) }))
         .sort((a, b) => b.count - a.count)
 
       return {
