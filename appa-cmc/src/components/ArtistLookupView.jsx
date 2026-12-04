@@ -1767,7 +1767,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
   const [authStatusFilter, setAuthStatusFilter] = useState('all'); // 'all' | 'authorized' | 'unauthorized'
   const [staffFilter, setStaffFilter] = useState('all');
   const [difficultFilter, setDifficultFilter] = useState('all'); // 'all' | 'yes' | 'no'
-  const [difficultIds, setDifficultIds] = useState(new Set());
 
   // State bộ lọc ngày tháng năm (chọn 1 ngày hoặc khoảng 2 ngày)
   const [dateRange, setDateRange] = useState({ start: '', end: '' });
@@ -2054,8 +2053,8 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
       if (authStatusFilter === 'unauthorized' && note.isContacted) return false;
 
       if (staffFilter !== 'all' && (note.contactPerson || '') !== staffFilter) return false;
-      if (difficultFilter === 'yes' && !difficultIds.has(note.id)) return false;
-      if (difficultFilter === 'no' && difficultIds.has(note.id)) return false;
+      if (difficultFilter === 'yes' && !note.isDifficult) return false;
+      if (difficultFilter === 'no' && note.isDifficult) return false;
 
       if (dateRange.start) {
         const noteDay = getNoteDateKey(note);
@@ -2088,7 +2087,7 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
       const idB = Number(b?.id) || 0;
       return statusTimeSort === 'newest' ? idB - idA : idA - idB;
     });
-  }, [contactNotes, searchTerm, onlyIndependentArtists, authStatusFilter, artistCompanyMap, statusTimeSort, dateRange, staffFilter, difficultFilter, difficultIds]);
+  }, [contactNotes, searchTerm, onlyIndependentArtists, authStatusFilter, artistCompanyMap, statusTimeSort, dateRange, staffFilter, difficultFilter]);
 
   const selectedArtistNotes = useMemo(() => {
     if (!selectedItem) return [];
@@ -2118,6 +2117,7 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
         channelValue: noteChannelValue,
         noteContent: noteContent,
         isContacted: false,
+        isDifficult: false,
       };
 
       const created = await createArtistNote(newNote);
@@ -2145,12 +2145,17 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
     }
   };
 
-  const toggleNoteDifficult = (id) => {
-    setDifficultIds(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id); else next.add(id);
-      return next;
-    });
+  const toggleNoteDifficult = async (id) => {
+    const note = contactNotes.find(n => n.id === id);
+    if (!note) return;
+    try {
+      const updated = await updateArtistNote(id, { isDifficult: !note.isDifficult });
+      setContactNotes(prev =>
+        prev.map(n => (n.id === id ? updated.note : n))
+      );
+    } catch (err) {
+      alert('Lỗi khi cập nhật trạng thái khó: ' + err.message);
+    }
   };
 
   const handleDeleteNote = async (id) => {
@@ -2174,6 +2179,7 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
         channelValue: editingNote.channelValue,
         noteContent: editingNote.noteContent,
         isContacted: editingNote.isContacted,
+        isDifficult: editingNote.isDifficult,
       });
       setContactNotes(prev =>
         prev.map(note => (note.id === editingNote.id ? updated.note : note))
@@ -2194,7 +2200,7 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
       n.channel ? `${n.channel}: ${n.channelValue}` : '',
       n.noteContent || '',
       n.isContacted ? 'Đã ủy quyền' : 'Chưa ủy quyền',
-      difficultIds.has(n.id) ? 'Có' : 'Không',
+      n.isDifficult ? 'Có' : 'Không',
     ]);
     const header = ['STT','Nghệ sĩ','Công ty quản lý','Người liên hệ','Ngày giờ ghi chú','Kênh','Nội dung','Trạng thái ủy quyền','Khó'];
     const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
@@ -2717,7 +2723,7 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                         <td style={{ textAlign: 'center' }}>
                           <input
                             type="checkbox"
-                            checked={difficultIds.has(note.id)}
+                            checked={Boolean(note.isDifficult)}
                             disabled={!canEdit}
                             onChange={() => toggleNoteDifficult(note.id)}
                             style={{ width: '16px', height: '16px', cursor: canEdit ? 'pointer' : 'default', accentColor: 'var(--red)' }}
@@ -3086,6 +3092,15 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                   onChange={(e) => setEditingNote({ ...editingNote, isContacted: e.target.checked })}
                 />
                 <span>Đã ủy quyền</span>
+              </label>
+
+              <label className="checkbox-field">
+                <input
+                  type="checkbox"
+                  checked={Boolean(editingNote.isDifficult)}
+                  onChange={(e) => setEditingNote({ ...editingNote, isDifficult: e.target.checked })}
+                />
+                <span>⚠️ Khó</span>
               </label>
 
               <div className="modal-actions" style={{ marginTop: '8px' }}>
