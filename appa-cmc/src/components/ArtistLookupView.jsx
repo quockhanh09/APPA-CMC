@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { BarChart, Users, UserCheck, UserX, Loader2, RefreshCw } from 'lucide-react'
 import { GOOGLE_SHEET_APIS, PROXY_BATCH_URL, PROXY_CONFIG } from '../data/googleSheetConfig'
-import { fetchArtistNotes, createArtistNote, updateArtistNote, deleteArtistNote, fetchStaff } from '../api'
+import { fetchArtistNotes, createArtistNote, updateArtistNote, deleteArtistNote, fetchContactStaff } from '../api'
 import * as XLSX from 'xlsx'
 
 // Dữ liệu mẫu dự phòng khi chưa kết nối Google Sheet thành công
@@ -29,16 +29,6 @@ const FALLBACK_ARTISTS = [
     threads: 'https://www.threads.net/@aypichay',
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=500&q=80'
   }
-];
-
-// Danh sách nhân viên hệ thống mẫu phục vụ chọn "Người liên hệ" (fallback khi chưa load được từ API)
-const FALLBACK_STAFF_LIST = [
-  { id: 1, name: 'Admin' },
-  { id: 2, name: 'Đinh Thị Minh Phương' },
-  { id: 3, name: 'Nguyễn Minh Thư' },
-  { id: 4, name: 'Nguyễn Đức Huy' }, 
-  { id: 5, name: 'Nguyễn Thị Hằng' },
-  { id: 6, name: 'Nguyễn Thu Hằng' }
 ];
 
 const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
@@ -1311,7 +1301,7 @@ function PersonContactBreakdown({ personBreakdown }) {
 }
 
 // ===== THỐNG KÊ NGHỆ SĨ COMPONENT =====
-function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
+function ArtistStatsContent({ artists, contactNotes, staffList, _canEdit }) {
   // Filter state for chart 1
   const [typeFilters, setTypeFilters] = useState({
     male: true,
@@ -1329,10 +1319,17 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
   const [personSelections, setPersonSelections] = useState({})
 
   const personOptions = useMemo(() => {
-    const set = new Set()
-    contactNotes.forEach((note) => set.add(normalizePersonName(note.contactPerson)))
-    return Array.from(set)
-  }, [contactNotes])
+    const seen = new Set()
+    return staffList
+      .map((staff) => normalizePersonName(staff.name))
+      .filter((name) => {
+        if (seen.has(name)) return false
+        seen.add(name)
+        return true
+      })
+  }, [staffList])
+
+  const validPersonNames = useMemo(() => new Set(personOptions), [personOptions])
 
   useEffect(() => {
     setPersonSelections((prev) => {
@@ -1384,6 +1381,7 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
   const rawContactStatusCounts = useMemo(() => {
     const counts = { authorized: 0, unauthorized: 0 }
     contactNotes.forEach((note) => {
+      if (!validPersonNames.has(normalizePersonName(note.contactPerson))) return
       if (note.isContacted) {
         counts.authorized += 1
       } else {
@@ -1391,18 +1389,20 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
       }
     })
     return counts
-  }, [contactNotes])
+  }, [contactNotes, validPersonNames])
 
   // Biểu đồ tròn
   const { mode: contactChartMode, items: mergedStats, total: mergedTotal, personBreakdown } = useMemo(
     () =>
       computeContactChartStats({
-        contactNotes,
+        contactNotes: contactNotes.filter((note) =>
+          validPersonNames.has(normalizePersonName(note.contactPerson))
+        ),
         statusSelections,
         personSelections,
         personOptions,
       }),
-    [contactNotes, statusSelections, personSelections, personOptions]
+      [contactNotes, statusSelections, personSelections, personOptions, validPersonNames]
   )
 
   // Date range state cho biểu đồ cột theo ngày
@@ -1431,17 +1431,19 @@ function ArtistStatsContent({ artists, contactNotes, _canEdit }) {
       statusSelections.authorized !== false || statusSelections.unauthorized !== false
 
     return contactNotes.filter((note) => {
+      const person = normalizePersonName(note.contactPerson)
+      if (!validPersonNames.has(person)) return false
+
       if (hasStatusFilter) {
         if (note.isContacted && statusSelections.authorized === false) return false
         if (!note.isContacted && statusSelections.unauthorized === false) return false
       }
 
-      const person = normalizePersonName(note.contactPerson)
       if (personSelections[person] === false) return false
 
       return true
     })
-  }, [contactNotes, statusSelections, personSelections])
+  }, [contactNotes, statusSelections, personSelections, validPersonNames])
 
   // Dữ liệu biểu đồ cột theo từng ngày liên tục (kèm danh sách ai đã liên hệ trong ngày)
   const { dailyStats, dailyTotal, maxDailyValue } = useMemo(() => {
@@ -1916,8 +1918,10 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
   const [contactNotes, setContactNotes] = useState([]);
   const [notesLoading, setNotesLoading] = useState(false);
 
-  // Danh sách nhân viên hệ thống (từ API)
-  const [staffList, setStaffList] = useState(FALLBACK_STAFF_LIST);
+  // Danh sách nhân viên hệ thống được đồng bộ từ Quản trị hệ thống
+  const [staffList, setStaffList] = useState([]);
+  const [staffError, setStaffError] = useState('');
+  const [staffLoading, setStaffLoading] = useState(true);
 
   // State modal Sửa ghi chú trong tab Tình trạng liên hệ
   const [editingNote, setEditingNote] = useState(null);
@@ -1954,13 +1958,21 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
   };
 
   const loadStaff = async () => {
+    setStaffLoading(true);
     try {
-      const data = await fetchStaff();
-      if (data.staff && data.staff.length > 0) {
-        setStaffList(data.staff.map(s => ({ id: s.id, name: s.name })));
-      }
+      const data = await fetchContactStaff();
+      setStaffList((data.staff || []).map(s => ({
+        id: s.id,
+        name: normalizePersonName(s.name),
+        status: s.status,
+      })));
+      setStaffError('');
     } catch (err) {
       console.error('Lỗi khi tải danh sách nhân viên:', err);
+      setStaffList([]);
+      setStaffError('Không thể tải danh sách nhân sự từ Quản trị hệ thống.');
+    } finally {
+      setStaffLoading(false);
     }
   };
 
@@ -2162,7 +2174,10 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
       if (authStatusFilter === 'authorized' && !note.isContacted) return false;
       if (authStatusFilter === 'unauthorized' && note.isContacted) return false;
 
-      if (staffFilter !== 'all' && (note.contactPerson || '') !== staffFilter) return false;
+      if (
+        staffFilter !== 'all' &&
+        normalizePersonName(note.contactPerson) !== normalizePersonName(staffFilter)
+      ) return false;
       if (difficultFilter === 'yes' && !note.isDifficult) return false;
       if (difficultFilter === 'no' && note.isDifficult) return false;
 
@@ -2675,13 +2690,17 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                   value={staffFilter}
                   onChange={(e) => setStaffFilter(e.target.value)}
                   aria-label="Lọc theo người liên hệ"
+                  disabled={staffLoading || staffList.length === 0}
                   style={{ minWidth: '140px' }}
                 >
-                  <option value="all">Tất cả</option>
+                  <option value="all">
+                    {staffLoading ? 'Đang tải...' : staffList.length === 0 ? 'Chưa có dữ liệu' : 'Tất cả'}
+                  </option>
                   {staffList.map(s => (
                     <option key={s.id} value={s.name}>{s.name}</option>
                   ))}
                 </select>
+                {staffError && <span style={{ color: 'var(--red)' }}>{staffError}</span>}
               </label>
 
               <label className="filter-select" style={{ margin: 0 }}>
@@ -2738,11 +2757,15 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
 
       <div style={{ marginTop: '20px' }}>
         {searchType === 'stats' ? (
-          <ArtistStatsContent 
-            artists={artists} 
-            contactNotes={contactNotes} 
-            canEdit={canEdit} 
-          />
+          <>
+            {staffError && <p className="login-error" role="alert">{staffError}</p>}
+            <ArtistStatsContent 
+              artists={artists} 
+              contactNotes={contactNotes} 
+              staffList={staffList}
+              canEdit={canEdit} 
+            />
+          </>
         ) : searchType === 'status' ? (
           <div className="table-wrapper">
             {notesLoading ? (
@@ -2846,7 +2869,16 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                                 type="button"
                                 className="icon-btn table-icon-btn"
                                 title="Sửa ghi chú"
-                                onClick={() => setEditingNote({ ...note })}
+                                onClick={() => {
+                                  const activeStaff = staffList.find(staff =>
+                                    staff.status === 'active' &&
+                                    normalizePersonName(staff.name) === normalizePersonName(note.contactPerson)
+                                  )
+                                  setEditingNote({
+                                    ...note,
+                                    contactPerson: activeStaff?.name || note.contactPerson,
+                                  })
+                                }}
                                 style={{ color: 'var(--blue)' }}
                               >
                                 ✏️
@@ -3048,10 +3080,13 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                     <select 
                       value={noteContactPerson} 
                       onChange={(e) => setNoteContactPerson(e.target.value)}
+                      disabled={staffLoading || staffList.every(staff => staff.status !== 'active')}
                       required
                     >
-                      <option value="">-- Chọn nhân viên hệ thống --</option>
-                      {staffList.map(staff => (
+                      <option value="">
+                        {staffLoading ? '-- Đang tải nhân sự --' : '-- Chọn nhân viên hệ thống --'}
+                      </option>
+                      {staffList.filter(staff => staff.status === 'active').map(staff => (
                         <option key={staff.id} value={staff.name}>{staff.name}</option>
                       ))}
                     </select>
@@ -3140,12 +3175,23 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                 <select
                   value={editingNote.contactPerson}
                   onChange={(e) => setEditingNote({ ...editingNote, contactPerson: e.target.value })}
+                  disabled={staffLoading || staffList.length === 0}
                   required
                 >
                   <option value="">-- Chọn nhân viên hệ thống --</option>
-                  {staffList.map(staff => (
-                    <option key={staff.id} value={staff.name}>{staff.name}</option>
-                  ))}
+                  {!staffList.some(staff => staff.name === editingNote.contactPerson) && (
+                    <option value={editingNote.contactPerson}>
+                      {editingNote.contactPerson} (dữ liệu cũ)
+                    </option>
+                  )}
+                  {staffList
+                    .filter(staff =>
+                      staff.status === 'active' ||
+                      normalizePersonName(staff.name) === normalizePersonName(editingNote.contactPerson)
+                    )
+                    .map(staff => (
+                      <option key={staff.id} value={staff.name}>{staff.name}</option>
+                    ))}
                 </select>
               </div>
 

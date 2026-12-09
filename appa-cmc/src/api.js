@@ -70,6 +70,10 @@ export function fetchStaff() {
   return request('/staff')
 }
 
+export function fetchContactStaff() {
+  return request('/staff/contacts')
+}
+
 export function createStaff(payload) {
   return request('/staff', {
     method: 'POST',
@@ -188,6 +192,37 @@ export function updateArtistNote(id, payload) {
 export function deleteArtistNote(id) {
   return request(`/artist-notes/${encodeURIComponent(id)}`, {
     method: 'DELETE',
+  })
+}
+
+export function fetchTasks() {
+  return request('/tasks')
+}
+
+export function createTask(payload) {
+  return request('/tasks', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function updateTask(id, payload) {
+  return request(`/tasks/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function deleteTask(id) {
+  return request(`/tasks/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+}
+
+export function createTaskComment(id, text) {
+  return request(`/tasks/${encodeURIComponent(id)}/comments`, {
+    method: 'POST',
+    body: JSON.stringify({ text }),
   })
 }
 
