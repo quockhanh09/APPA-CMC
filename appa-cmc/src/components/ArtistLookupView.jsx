@@ -1963,7 +1963,7 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
       const data = await fetchContactStaff();
       setStaffList((data.staff || []).map(s => ({
         id: s.id,
-        name: normalizePersonName(s.name),
+        name: String(s.name || '').trim(),
         status: s.status,
       })));
       setStaffError('');
@@ -2234,6 +2234,16 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
 
   const handleSaveNote = async (e) => {
     e.preventDefault();
+    setStaffError('');
+    const activeContactNames = new Set(
+      staffList
+        .filter((staff) => staff.status === 'active')
+        .map((staff) => staff.name),
+    );
+    if (!activeContactNames.has(noteContactPerson)) {
+      setStaffError('Người liên hệ đã thay đổi. Vui lòng chọn lại nhân sự đang hoạt động.');
+      return;
+    }
     try {
       const newNote = {
         artistName: selectedItem?.name || 'Chưa xác định',
@@ -2248,6 +2258,7 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
       const created = await createArtistNote(newNote);
       setContactNotes(prev => [created.note, ...prev]);
       setShowNotePopup(false);
+      setStaffError('');
       setNoteContactPerson('');
       setNoteChannel('');
       setNoteChannelValue('');
@@ -3079,7 +3090,10 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                     <label>1. Người liên hệ:</label>
                     <select 
                       value={noteContactPerson} 
-                      onChange={(e) => setNoteContactPerson(e.target.value)}
+                      onChange={(e) => {
+                        setNoteContactPerson(e.target.value);
+                        setStaffError('');
+                      }}
                       disabled={staffLoading || staffList.every(staff => staff.status !== 'active')}
                       required
                     >
@@ -3090,6 +3104,7 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                         <option key={staff.id} value={staff.name}>{staff.name}</option>
                       ))}
                     </select>
+                    {staffError && <span className="login-error" role="alert">{staffError}</span>}
                   </div>
 
                   <div className="login-field">
