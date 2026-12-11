@@ -8,6 +8,7 @@ const navItems = [
   { key: 'revenue', label: 'Doanh thu thu phí', icon: 'money' },
   { key: 'artists', label: 'Tra Cứu Nghệ Sĩ', icon: 'artist' },
   { key: 'tasks', label: 'Nhiệm vụ', icon: 'tasks' },
+  { key: 'requests', label: 'Duyệt yêu cầu', icon: 'requests' },
   { key: 'admin', label: 'Quản trị hệ thống', icon: 'settings' },
 ]
 
@@ -86,6 +87,15 @@ function TasksIcon() {
   )
 }
 
+function RequestsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+      <path d="M6 3.5h9l3 3V20.5H6z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path d="M14.5 3.5v4h4M9 11h6M9 15l1.5 1.5L14 13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 const ICON_MAP = {
   dashboard: DashboardIcon,
   building: BuildingIcon,
@@ -95,6 +105,7 @@ const ICON_MAP = {
   artist: ArtistIcon,
   settings: SettingsIcon,
   tasks: TasksIcon,
+  requests: RequestsIcon,
 }
 
 import { useState } from 'react'

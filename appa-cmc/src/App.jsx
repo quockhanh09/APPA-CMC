@@ -17,6 +17,7 @@ import CopyRegistrationsView from './components/CopyRegistrationsView'
 import UnitsView from './components/UnitsView'
 import WorkspaceTabs from './components/WorkspaceTabs'
 import TasksView from './components/TasksView'
+import RequestsView from './components/RequestsView'
 import { fetchApplications, deleteApplication, getStoredUser, clearSession } from './api'
 import { buildRevenueRows } from './data/revenue'
 import './App.css'
@@ -31,6 +32,7 @@ const NAV_ITEMS = [
   { key: 'revenue', label: 'Doanh thu thu phí', icon: '💰' },
   { key: 'artists', label: 'Tra Cứu Nghệ Sĩ', icon: '🎤' },
   { key: 'tasks', label: 'Nhiệm vụ', icon: '✅' },
+  { key: 'requests', label: 'Duyệt yêu cầu', icon: '📝' },
   { key: 'admin', label: 'Quản trị hệ thống', icon: '⚙️' },
 ]
 
@@ -242,6 +244,8 @@ function renderTabContent(navKey, canEdit, currentUser, detailId = null, detailD
       return <ArtistLookupView canEdit={canEdit} key={generateTabId('artists', detailId)} detailId={detailId} detailData={detailData} />
     case 'tasks':
       return <TasksView canEdit={canEdit} currentUser={currentUser} key={generateTabId('tasks')} />
+    case 'requests':
+      return <RequestsView canEdit={canEdit} currentUser={currentUser} key={generateTabId('requests')} />
     case 'admin':
       return <AdminManagement currentUser={currentUser} key={generateTabId('admin')} />
     default:

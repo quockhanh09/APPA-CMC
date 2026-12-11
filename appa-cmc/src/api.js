@@ -226,6 +226,24 @@ export function createTaskComment(id, text) {
   })
 }
 
+export function fetchRequests() {
+  return request('/requests')
+}
+
+export function createRequest(payload) {
+  return request('/requests', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function reviewRequest(id, payload) {
+  return request(`/requests/${encodeURIComponent(id)}/review`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
 export function reviewApplication(id, action) {
   return request(`/applications/${encodeURIComponent(id)}/review`, {
     method: 'PATCH',
