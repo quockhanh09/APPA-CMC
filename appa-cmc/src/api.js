@@ -230,6 +230,30 @@ export function fetchRequests() {
   return request('/requests')
 }
 
+export function fetchWorkScheduleRegistrations() {
+  return request('/work-schedule-registrations')
+}
+
+export function createWorkScheduleRegistration(payload) {
+  return request('/work-schedule-registrations', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function updateWorkScheduleRegistrationStatus(id, status) {
+  return request(`/work-schedule-registrations/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  })
+}
+
+export function deleteWorkScheduleRegistration(id) {
+  return request(`/work-schedule-registrations/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+}
+
 export function createRequest(payload) {
   return request('/requests', {
     method: 'POST',
