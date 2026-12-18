@@ -8,6 +8,7 @@ const navItems = [
   { key: 'revenue', label: 'Doanh thu thu phí', icon: 'money' },
   { key: 'artists', label: 'Tra Cứu Nghệ Sĩ', icon: 'artist' },
   { key: 'tasks', label: 'Nhiệm vụ', icon: 'tasks' },
+  { key: 'calendar', label: 'Lịch công việc & Hạn nộp', icon: 'calendar' },
   { key: 'work-schedule', label: 'Lịch làm việc', icon: 'calendar' },
   { key: 'requests', label: 'Duyệt yêu cầu', icon: 'requests' },
   { key: 'admin', label: 'Quản trị hệ thống', icon: 'settings' },

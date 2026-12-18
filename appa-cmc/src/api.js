@@ -254,6 +254,51 @@ export function deleteWorkScheduleRegistration(id) {
   })
 }
 
+export function fetchCalendarEvents(params = {}) {
+  const query = new URLSearchParams()
+  if (params.view) query.append('view', params.view)
+  if (params.date) query.append('date', params.date)
+  if (params.startDate) query.append('startDate', params.startDate)
+  if (params.endDate) query.append('endDate', params.endDate)
+  if (params.eventType) query.append('eventType', params.eventType)
+  if (params.status) query.append('status', params.status)
+  if (params.assigneeId) query.append('assigneeId', params.assigneeId)
+  if (params.search) query.append('search', params.search)
+  return request(`/calendar/events?${query.toString()}`)
+}
+
+export function fetchCalendarEvent(id) {
+  return request(`/calendar/events/${encodeURIComponent(id)}`)
+}
+
+export function createCalendarEvent(payload) {
+  return request('/calendar/events', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function updateCalendarEvent(id, payload) {
+  return request(`/calendar/events/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  })
+}
+
+export function deleteCalendarEvent(id) {
+  return request(`/calendar/events/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  })
+}
+
+export function fetchCalendarStats() {
+  return request('/calendar/stats')
+}
+
+export function fetchUpcomingCalendarEvents(days = 7) {
+  return request(`/calendar/upcoming?days=${days}`)
+}
+
 export function createRequest(payload) {
   return request('/requests', {
     method: 'POST',

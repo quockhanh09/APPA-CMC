@@ -16,6 +16,7 @@ import PerformanceRegistrationsView from './components/PerformanceRegistrationsV
 import CopyRegistrationsView from './components/CopyRegistrationsView'
 import UnitsView from './components/UnitsView'
 import WorkScheduleRegistrationsView from './components/WorkScheduleRegistrationsView'
+import CalendarView from './components/CalendarView'
 import WorkspaceTabs from './components/WorkspaceTabs'
 import TasksView from './components/TasksView'
 import RequestsView from './components/RequestsView'
@@ -33,6 +34,7 @@ const NAV_ITEMS = [
   { key: 'revenue', label: 'Doanh thu thu phí', icon: '💰' },
   { key: 'artists', label: 'Tra Cứu Nghệ Sĩ', icon: '🎤' },
   { key: 'tasks', label: 'Nhiệm vụ', icon: '✅' },
+  { key: 'calendar', label: 'Lịch công việc & Hạn nộp', icon: '📅' },
   { key: 'work-schedule', label: 'Lịch làm việc', icon: '📅' },
   { key: 'requests', label: 'Duyệt yêu cầu', icon: '📝' },
   { key: 'admin', label: 'Quản trị hệ thống', icon: '⚙️' },
@@ -246,6 +248,8 @@ function renderTabContent(navKey, canEdit, currentUser, detailId = null, detailD
       return <ArtistLookupView canEdit={canEdit} key={generateTabId('artists', detailId)} detailId={detailId} detailData={detailData} />
     case 'tasks':
       return <TasksView canEdit={canEdit} currentUser={currentUser} key={generateTabId('tasks')} />
+    case 'calendar':
+      return <CalendarView canEdit={canEdit} currentUser={currentUser} key={generateTabId('calendar')} />
     case 'work-schedule':
       return <WorkScheduleRegistrationsView canEdit={canEdit} key={generateTabId('work-schedule')} />
     case 'requests':
