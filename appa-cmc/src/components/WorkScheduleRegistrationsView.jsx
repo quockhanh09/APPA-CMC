@@ -38,6 +38,7 @@ export default function WorkScheduleRegistrationsView({ canEdit = false }) {
   const [registrations, setRegistrations] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [modal, setModal] = useState(null)
@@ -98,6 +99,8 @@ export default function WorkScheduleRegistrationsView({ canEdit = false }) {
       const created = await createWorkScheduleRegistration({ ...form })
       setRegistrations((prev) => [created, ...prev])
       setModal(null)
+      setSuccess(`Đăng ký thành công. Zalo OA của trang sẽ gửi tin nhắn xác nhận về số điện thoại ${form.phone}.`)
+      window.setTimeout(() => setSuccess(''), 5000)
     } catch (err) {
       setError(err.message || 'Không thể tạo đăng ký lịch')
     }
@@ -335,7 +338,8 @@ export default function WorkScheduleRegistrationsView({ canEdit = false }) {
                   />
                 </label>
               </div>
-              {error && <p className="request-error" role="alert">{error}</p>}
+      {error && <p className="request-error" role="alert">{error}</p>}
+      {success && <p className="request-success" role="status">{success}</p>}
               <div className="request-modal-actions">
                 <button type="button" className="btn btn-outline" onClick={() => setModal(null)}>Hủy</button>
                 <button type="submit" className="btn btn-primary">Tạo đăng ký</button>

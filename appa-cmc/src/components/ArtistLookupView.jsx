@@ -2240,10 +2240,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
         .filter((staff) => staff.status === 'active')
         .map((staff) => staff.name),
     );
-    if (!activeContactNames.has(noteContactPerson)) {
-      setStaffError('Người liên hệ đã thay đổi. Vui lòng chọn lại nhân sự đang hoạt động.');
-      return;
-    }
     try {
       const newNote = {
         artistName: selectedItem?.name || 'Chưa xác định',
@@ -3095,7 +3091,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                         setStaffError('');
                       }}
                       disabled={staffLoading || staffList.every(staff => staff.status !== 'active')}
-                      required
                     >
                       <option value="">
                         {staffLoading ? '-- Đang tải nhân sự --' : '-- Chọn nhân viên hệ thống --'}
@@ -3111,11 +3106,10 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                     <label>2. Kênh liên hệ:</label>
                     <select 
                       value={noteChannel} 
-                      onChange={(e) => {
-                        setNoteChannel(e.target.value);
-                        setNoteChannelValue('');
-                      }}
-                      required
+                        onChange={(e) => {
+                          setNoteChannel(e.target.value);
+                          setNoteChannelValue('');
+                        }}
                     >
                       <option value="">-- Chọn kênh liên hệ --</option>
                       <option value="Zalo">Zalo</option>
@@ -3134,8 +3128,7 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                         placeholder={`Nhập ${noteChannel === 'Khác' ? 'thông tin' : noteChannel.toLowerCase()} liên hệ...`}
                         value={noteChannelValue}
                         onChange={(e) => setNoteChannelValue(e.target.value)}
-                        required
-                      />
+                    />
                     </div>
                   )}
 
@@ -3190,9 +3183,8 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                 <select
                   value={editingNote.contactPerson}
                   onChange={(e) => setEditingNote({ ...editingNote, contactPerson: e.target.value })}
-                  disabled={staffLoading || staffList.length === 0}
-                  required
-                >
+                   disabled={staffLoading || staffList.length === 0}
+                 >
                   <option value="">-- Chọn nhân viên hệ thống --</option>
                   {!staffList.some(staff => staff.name === editingNote.contactPerson) && (
                     <option value={editingNote.contactPerson}>
@@ -3214,9 +3206,8 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                 <label>Kênh liên hệ:</label>
                 <select
                   value={editingNote.channel}
-                  onChange={(e) => setEditingNote({ ...editingNote, channel: e.target.value })}
-                  required
-                >
+                   onChange={(e) => setEditingNote({ ...editingNote, channel: e.target.value })}
+                 >
                   <option value="Zalo">Zalo</option>
                   <option value="Messenger">Messenger</option>
                   <option value="Email">Email</option>
@@ -3230,9 +3221,8 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                 <input
                   type="text"
                   value={editingNote.channelValue}
-                  onChange={(e) => setEditingNote({ ...editingNote, channelValue: e.target.value })}
-                  required
-                />
+                   onChange={(e) => setEditingNote({ ...editingNote, channelValue: e.target.value })}
+                 />
               </div>
 
               <div className="login-field">
@@ -3252,7 +3242,6 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                     resize: 'vertical',
                     fontFamily: 'inherit'
                   }}
-                  required
                 />
               </div>
 

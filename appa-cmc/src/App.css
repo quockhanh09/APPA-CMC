@@ -2868,6 +2868,14 @@
   font-size: 12px;
 }
 
+.request-success {
+  padding: 10px 13px;
+  color: #279567;
+  background: #eaf8f1;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
 @media (max-width: 900px) {
   .request-summary-grid {
     grid-template-columns: 1fr 1fr;
@@ -3763,6 +3771,13 @@
 
 .request-error {
   color: #b83d52;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.request-success {
+  color: #279567;
   font-size: 13px;
   font-weight: 600;
   margin-bottom: 12px;

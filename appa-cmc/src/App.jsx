@@ -22,6 +22,7 @@ import TasksView from './components/TasksView'
 import RequestsView from './components/RequestsView'
 import { fetchApplications, deleteApplication, getStoredUser, clearSession } from './api'
 import { buildRevenueRows } from './data/revenue'
+import { registerCalendarSW, saveNotifySession, startNotifyTimer } from './notify'
 import './App.css'
 
 const PAGE_SIZE = 10
@@ -267,6 +268,20 @@ function App() {
     { id: 'overview', key: 'overview', label: 'Tổng quan', icon: '📊', detailId: null, detailData: null }
   ])
   const [activeTabId, setActiveTabId] = useState('overview')
+
+  useEffect(() => {
+    if (!user) return
+    let cancelled = false
+    ;(async () => {
+      await registerCalendarSW()
+      const token = localStorage.getItem('appa_cmc_token')
+      if (token && !cancelled) {
+        await saveNotifySession({ token, user, remindersEnabled: true })
+        await startNotifyTimer()
+      }
+    })()
+    return () => { cancelled = true }
+  }, [user])
 
   if (!user) {
     return <Login onLoginSuccess={setUser} />

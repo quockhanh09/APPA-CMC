@@ -33,6 +33,8 @@ import {
   updateCalendarEvent,
 } from '../api'
 import NotificationBell from './NotificationBell'
+import { openNotifyDb, putNotified } from '../idb'
+import { requestNotificationPermission, setRemindersEnabled, getNotifySession } from '../notify'
 
 const REMINDER_CONFIG_KEY = 'appa_calendar_reminder_config_v1'
 
@@ -126,7 +128,7 @@ function getEventStatusMeta(event, todayStr) {
   if (diff <= 30) {
     return { key: 'upcoming', label: diff === 0 ? 'Hạn hôm nay' : `Sắp đến hạn (${diff} ngày)`, tone: 'amber' }
   }
-  return { key: 'unsubmitted', label: 'Chưa nộp', tone: 'blue' }
+  return null
 }
 
 function loadReminderConfig() {
@@ -410,6 +412,8 @@ export default function CalendarView({ canEdit = false }) {
 
   // Reminder config
   const [reminderConfig, setReminderConfig] = useState(loadReminderConfig)
+  const [notifPermission, setNotifPermission] = useState('default')
+  const [remindersEnabled, setRemindersEnabledState] = useState(false)
 
   const parsedCurrent = parseDateParts(currentDate) || parseDateParts(todayStr)
   const activeYear = parsedCurrent.year
@@ -462,6 +466,21 @@ export default function CalendarView({ canEdit = false }) {
       .catch(() => {})
   }, [])
 
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const perm = await requestNotificationPermission()
+        if (!cancelled) setNotifPermission(perm)
+        const session = await getNotifySession()
+        if (!cancelled) setRemindersEnabledState(Boolean(session?.remindersEnabled))
+      } catch (err) {
+        console.warn('Khởi tạo thông báo nền thất bại:', err)
+      }
+    })()
+    return () => { cancelled = true }
+  }, [])
+
   const companies = useMemo(() => {
     const set = new Set()
     for (const e of events) {
@@ -481,21 +500,19 @@ export default function CalendarView({ canEdit = false }) {
   const kpiCounts = useMemo(() => {
     let upcoming = 0
     let overdue = 0
-    let unsubmitted = 0
     let completed = 0
     for (const e of enrichedEvents) {
-      if (e._meta.key === 'completed') completed += 1
-      else if (e._meta.key === 'overdue') overdue += 1
-      else if (e._meta.key === 'upcoming') upcoming += 1
-      else unsubmitted += 1
+      if (e._meta?.key === 'completed') completed += 1
+      else if (e._meta?.key === 'overdue') overdue += 1
+      else if (e._meta?.key === 'upcoming') upcoming += 1
     }
-    return { upcoming, overdue, unsubmitted, completed }
+    return { upcoming, overdue, completed }
   }, [enrichedEvents])
 
   const filteredEvents = useMemo(() => {
     const q = search.trim().toLowerCase()
     return enrichedEvents.filter((e) => {
-      if (kpiFilter !== 'all' && e._meta.key !== kpiFilter) return false
+      if (kpiFilter !== 'all' && e._meta?.key !== kpiFilter) return false
       if (companyFilter !== 'all' && e.location !== companyFilter) return false
       if (rangeStart && e.start_date < rangeStart) return false
       if (rangeEnd && e.start_date > rangeEnd) return false
@@ -579,10 +596,96 @@ export default function CalendarView({ canEdit = false }) {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
   }
 
-  const handleBulkNotify = () => {
-    const count = selectedIds.length || attentionEvents.length
-    if (count === 0) return
-    showToast(`Đã xếp hàng gửi thông báo nhắc hạn cho ${count} hồ sơ/sự kiện.`)
+  const handleBulkNotify = async () => {
+    const ids = selectedIds.length ? selectedIds : attentionEvents.map((e) => e.id)
+    if (ids.length === 0) return
+    if (typeof Notification === 'undefined') {
+      showToast('Trình duyệt này không hỗ trợ thông báo.')
+      return
+    }
+    let perm = Notification.permission
+    if (perm === 'default') perm = await requestNotificationPermission()
+    if (perm !== 'granted') {
+      showToast('Cần cấp quyền thông báo trình duyệt để gửi.')
+      return
+    }
+    const db = await openNotifyDb().catch(() => null)
+    const now = Date.now()
+    let sent = 0
+    for (const id of ids) {
+      const ev = enrichedEvents.find((e) => e.id === id)
+      if (!ev) continue
+      const base = `${formatDateVN(ev.start_date)}`
+      const body = ev.start_time ? `${base} ${ev.start_time}` : base
+      const fullBody = ev.location ? `${body} \u2022 ${ev.location}` : body
+      try {
+        new Notification(ev.title, {
+          body: fullBody,
+          icon: '/favicon.svg',
+          badge: '/favicon.svg',
+          tag: `bulk-${ev.id}`,
+          renotify: false,
+        })
+        if (db) {
+          await putNotified(db, {
+            key: `bulk-${ev.id}`,
+            eventId: ev.id,
+            offset: 0,
+            title: ev.title,
+            notifiedAt: now,
+            dueAt: now,
+            updatedAt: ev.updated_at,
+          })
+        }
+        sent += 1
+      } catch {
+        // silently skip individual failures
+      }
+    }
+    showToast(`Đã gửi thông báo cho ${sent}/${ids.length} sự kiện.`)
+  }
+
+  const handleNotifyOne = async (id) => {
+    if (typeof Notification === 'undefined') {
+      showToast('Trình duyệt này không hỗ trợ thông báo.')
+      return
+    }
+    let perm = Notification.permission
+    if (perm === 'default') perm = await requestNotificationPermission()
+    if (perm !== 'granted') {
+      showToast('Cần cấp quyền thông báo trình duyệt để gửi.')
+      return
+    }
+    const ev = enrichedEvents.find((e) => e.id === id)
+    if (!ev) return
+    const db = await openNotifyDb().catch(() => null)
+    const now = Date.now()
+    const base = `${formatDateVN(ev.start_date)}`
+    const body = ev.start_time ? `${base} ${ev.start_time}` : base
+    const fullBody = ev.location ? `${body} \u2022 ${ev.location}` : body
+    try {
+      new Notification(ev.title, {
+        body: fullBody,
+        icon: '/favicon.svg',
+        badge: '/favicon.svg',
+        tag: `one-${ev.id}`,
+        renotify: false,
+      })
+      if (db) {
+        await putNotified(db, {
+          key: `one-${ev.id}`,
+          eventId: ev.id,
+          offset: 0,
+          title: ev.title,
+          notifiedAt: now,
+          dueAt: now,
+          updatedAt: ev.updated_at,
+        })
+      }
+      showToast(`Đã gửi thông báo: ${ev.title}.`)
+    } catch {
+      showToast('Không thể gửi thông báo.')
+    }
   }
 
   const toggleConfigDay = (day) => {
@@ -595,6 +698,31 @@ export default function CalendarView({ canEdit = false }) {
   const handleSaveConfig = () => {
     localStorage.setItem(REMINDER_CONFIG_KEY, JSON.stringify(reminderConfig))
     showToast('Đã lưu cấu hình nhắc hạn & thông báo.')
+  }
+
+  const handleToggleReminders = async (checked) => {
+    setRemindersEnabledState(checked)
+    try {
+      await setRemindersEnabled(checked)
+      showToast(checked ? 'Đã bật nhắc nhở nền.' : 'Đã tắt nhắc nhở nền.')
+    } catch (err) {
+      setRemindersEnabledState(!checked)
+      showToast('Không thể cập nhật nhắc nhở nền.')
+    }
+  }
+
+  const handleEnableNotif = async () => {
+    try {
+      const perm = await requestNotificationPermission()
+      setNotifPermission(perm)
+      if (perm === 'granted') {
+        await setRemindersEnabled(true)
+        setRemindersEnabledState(true)
+        showToast('Đã cấp quyền và bật nhắc nhở nền.')
+      }
+    } catch (err) {
+      showToast('Không thể cấp quyền thông báo.')
+    }
   }
 
   const handleSaved = () => {
@@ -679,22 +807,6 @@ export default function CalendarView({ canEdit = false }) {
           <div className="cal-kpi-body">
             <small>Quá hạn</small>
             <strong>{safeInt(kpiCounts.overdue)} hồ sơ</strong>
-          </div>
-          <ChevronRight size={18} />
-        </button>
-
-        <button
-          type="button"
-          className={`cal-kpi-card tone-blue ${kpiFilter === 'unsubmitted' ? 'active' : ''}`}
-          onClick={() => {
-            setKpiFilter((prev) => (prev === 'unsubmitted' ? 'all' : 'unsubmitted'))
-            setPage(1)
-          }}
-        >
-          <span className="cal-kpi-icon"><Calendar size={20} /></span>
-          <div className="cal-kpi-body">
-            <small>Chưa nộp</small>
-            <strong>{safeInt(kpiCounts.unsubmitted)} hồ sơ</strong>
           </div>
           <ChevronRight size={18} />
         </button>
@@ -834,7 +946,7 @@ export default function CalendarView({ canEdit = false }) {
                       <strong>{ev.title}</strong>
                       <small>{formatDateVN(ev.start_date)} • {ev.location || 'Chưa rõ đơn vị'}</small>
                     </div>
-                    <span className={`cal-badge tone-${ev._meta.tone}`}>{ev._meta.label}</span>
+                    <span className={`cal-badge tone-${ev._meta?.tone || 'gray'}`}>{ev._meta?.label || ''}</span>
                   </button>
                 ))
               )}
@@ -944,8 +1056,8 @@ export default function CalendarView({ canEdit = false }) {
                       <td className="cell-title">{ev.title}</td>
                       <td>{formatDateVN(ev.start_date)}</td>
                       <td>
-                        <span className={`cal-badge tone-${ev._meta.tone}`}>
-                          {ev._meta.label}
+                        <span className={`cal-badge tone-${ev._meta?.tone || 'gray'}`}>
+                          {ev._meta?.label || ''}
                         </span>
                       </td>
                       <td>{ev.assignee?.name || 'Chưa phân công'}</td>
@@ -954,7 +1066,7 @@ export default function CalendarView({ canEdit = false }) {
                           <button type="button" className="cal-icon-btn sm" onClick={() => setModalEvent(ev)} title="Xem">
                             <Eye size={14} />
                           </button>
-                          <button type="button" className="cal-icon-btn sm" onClick={handleBulkNotify} title="Nhắc">
+                          <button type="button" className="cal-icon-btn sm" onClick={(e) => { e.stopPropagation(); handleNotifyOne(ev.id) }} title="Nhắc">
                             <Bell size={14} />
                           </button>
                           <button type="button" className="cal-icon-btn sm" onClick={() => setModalEvent(ev)} title="Sửa">
@@ -1055,6 +1167,38 @@ export default function CalendarView({ canEdit = false }) {
               <small>Gửi notice (thông báo trên hệ thống) và thông báo cho admin</small>
             </div>
           </label>
+
+          <div className="cal-config-notif">
+            <label className="cal-config-notif-toggle">
+              <input
+                type="checkbox"
+                checked={remindersEnabled}
+                onChange={(e) => handleToggleReminders(e.target.checked)}
+              />
+              <div>
+                <strong>Nhắc nhở nền khi đến hẹn</strong>
+                <small>
+                  Hiển thị thông báo trên máy tính/điện thoại ngay cả khi không mở CMS. Cần cấp quyền
+                  thông báo trình duyệt.
+                </small>
+              </div>
+            </label>
+            {notifPermission === 'default' && (
+              <button type="button" className="btn btn-outline btn-sm" onClick={handleEnableNotif}>
+                Cấp quyền thông báo
+              </button>
+            )}
+            {notifPermission === 'granted' && (
+              <span className="cal-muted" style={{ fontSize: 11, marginLeft: 8 }}>
+                Đã cấp quyền thông báo
+              </span>
+            )}
+            {notifPermission === 'denied' && (
+              <span className="cal-muted" style={{ fontSize: 11, color: '#c73e54', marginLeft: 8 }}>
+                Bị chặn thông báo (cho phép trong cài đặt trình duyệt để bật lại)
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
@@ -1169,6 +1313,13 @@ export default function CalendarView({ canEdit = false }) {
         .cal-config-overdue div { display: flex; flex-direction: column; }
         .cal-config-overdue strong { font-size: 13px; color: var(--text-h); }
         .cal-config-overdue small { font-size: 11px; color: var(--text); }
+
+        .cal-config-notif { display: flex; align-items: start; gap: 10px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); flex: 1; min-width: 240px; flex-wrap: wrap; }
+        .cal-config-notif-toggle { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+        .cal-config-notif-toggle input { width: 18px; height: 18px; accent-color: var(--primary-btn, #7a5bd6); cursor: pointer; }
+        .cal-config-notif-toggle div { display: flex; flex-direction: column; }
+        .cal-config-notif-toggle strong { font-size: 13px; color: var(--text-h); }
+        .cal-config-notif-toggle small { font-size: 11px; color: var(--text); }
 
         .cal-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text-h); cursor: pointer; }
         .cal-icon-btn.sm { width: 26px; height: 26px; }
