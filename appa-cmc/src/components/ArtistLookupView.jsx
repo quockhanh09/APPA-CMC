@@ -1,37 +1,103 @@
-import { useState, useMemo, useEffect, useRef } from 'react'
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { BarChart, Users, UserCheck, UserX, Loader2, RefreshCw } from 'lucide-react'
 import { GOOGLE_SHEET_APIS, PROXY_BATCH_URL, PROXY_CONFIG } from '../data/googleSheetConfig'
 import { fetchArtistNotes, createArtistNote, updateArtistNote, deleteArtistNote, fetchContactStaff } from '../api'
 import * as XLSX from 'xlsx'
 
-// Dữ liệu mẫu dự phòng khi chưa kết nối Google Sheet thành công
-const FALLBACK_ARTISTS = [
-  {
-    id: 1,
-    cmsIndex: 1248,
-    name: 'APJ',
-    englishName: 'APJ',
-    type: 'MAN SOLO',
-    artistClass: 'ARTIST',
-    country: 'Việt Nam',
-    company: 'Độc lập',
-    workPhone: '0964041788',
-    workEmail: 'Booking@spacespeakers.vn',
-    managerNote: '',
-    debutYear: '2017',
-    birthday: '04/04/1996',
-    bio: 'Tham gia Underground cuối năm 2017. Được mọi người biết đến qua những bài hát rnb luyến láy...',
-    instagram: 'https://www.instagram.com/aypichay/',
-    facebook: 'https://www.facebook.com/APJ.Melody/',
-    twitter: '',
-    tiktok: '',
-    youtube: 'https://www.youtube.com/@APJmb',
-    threads: 'https://www.threads.net/@aypichay',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=500&q=80'
-  }
-];
+const AUTO_REFRESH_MS = 10 * 60 * 1000
+const REFRESH_ON_FOCUS_MS = 5 * 60 * 1000
 
-const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+const normalizeHeader = (value) =>
+  String(value ?? '').trim().toLowerCase().replace(/[\s()_-]/g, '')
+
+const ARTIST_NAME_KEYS = ['artist name', 'tên nghệ sĩ', 'name', 'artistName', 'Artist Name']
+const HEADER_ROW_NAME = 'tên nghệ sĩ'
+
+function getCellValue(row, possibleKeys) {
+  for (const key of possibleKeys) {
+    const foundKey = Object.keys(row).find(
+      (candidate) => normalizeHeader(candidate) === normalizeHeader(key)
+    )
+    if (foundKey && row[foundKey] !== undefined && row[foundKey] !== '') return row[foundKey]
+  }
+  return ''
+}
+
+function hasArtistColumn(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) return false
+  return Object.keys(rows[0]).some((key) =>
+    ARTIST_NAME_KEYS.some((alias) => normalizeHeader(key) === normalizeHeader(alias))
+  )
+}
+
+function buildArtist(row) {
+  const getVal = (possibleKeys) => getCellValue(row, possibleKeys)
+
+  let company = getVal(['entertainment', 'công ty', 'company', 'company name']) || 'Độc lập'
+  let workPhone = getVal(['SĐT liên hệ công việc', 'sdt', 'phone', 'workPhone', 'điện thoại'])
+
+  const phonePattern = /^[\d\s\+\-\(\)]{7,20}$/
+  if (workPhone && !phonePattern.test(String(workPhone).trim()) && phonePattern.test(String(company).trim())) {
+    const temp = company
+    company = workPhone
+    workPhone = temp
+  }
+
+  const rawName = String(
+    getVal(['artist name', 'tên nghệ sĩ', 'name', 'artistName', 'Artist Name']) ?? ''
+  ).trim()
+  const rawEnglishName = String(
+    getVal(['artist name (EN)', 'tên tiếng anh', 'englishName', 'artistNameEN', 'artist name(EN)']) ?? ''
+  ).trim()
+
+  return {
+    cmsIndex: getVal(['CMS Index', 'cmsIndex', 'STT']),
+    name: rawName || 'Chưa cập nhật',
+    englishName: rawEnglishName || rawName,
+    type: getVal(['type', 'loại', 'phân loại']),
+    artistClass: getVal(['artist class', 'lớp nghệ sĩ']),
+    country: getVal(['country', 'quốc gia']) || 'Việt Nam',
+    company,
+    workPhone,
+    workEmail: getVal(['email liên hệ công việc', 'email', 'workEmail']),
+    managerNote: getVal(['ghi chú về Công Ty Quản Lý', 'note', 'ghi chú']),
+    debutYear: getVal(['debut year', 'năm ra mắt', 'debut']),
+    birthday: getVal(['birthday', 'ngày tháng năm sinh', 'sinh nhật']),
+    bio: getVal(['artist information', 'thông tin giới thiệu nghệ sĩ', 'bio', 'giới thiệu']) || 'Chưa có thông tin giới thiệu.',
+    instagram: getVal(['instagram', 'ig']),
+    facebook: getVal(['facebook', 'fb']),
+    twitter: getVal(['twitter', 'x']),
+    tiktok: getVal(['tiktok']),
+    youtube: getVal(['youtube', 'yt']),
+    threads: getVal(['threads']),
+    avatar: getVal(['avatar', 'ảnh', 'image']) || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=500&q=80',
+  }
+}
+
+function formatArtistRows(rawRows) {
+  const seen = new Set()
+  const artists = []
+
+  for (const row of rawRows) {
+    if (!row || typeof row !== 'object') continue
+    if (Object.values(row).every((value) => value === '' || value === null || value === undefined)) continue
+
+    const name = String(getCellValue(row, ARTIST_NAME_KEYS) ?? '').trim()
+    if (!name || normalizeHeader(name) === normalizeHeader(HEADER_ROW_NAME)) continue
+
+    const signature = JSON.stringify(
+      Object.fromEntries(Object.keys(row).sort().map((key) => [key, row[key]]))
+    )
+    if (seen.has(signature)) continue
+    seen.add(signature)
+
+    artists.push({ ...buildArtist(row), _key: signature })
+  }
+
+  return artists
+}
+
+const WEEKDAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
 
 function normalizePersonName(name) {
   if (!name || name === 'Chưa xác định') return 'Chưa xác định'
@@ -1890,10 +1956,16 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
   const datePickerRef = useRef(null);
 
   const [selectedItem, setSelectedItem] = useState(null);
-  const [artists, setArtists] = useState(FALLBACK_ARTISTS);
-  const [isLoading, setIsLoading] = useState(false);
+  const [artists, setArtists] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState(false);
   const [failedSources, setFailedSources] = useState([]);
+  const [skippedSources, setSkippedSources] = useState([]);
+  const [lastUpdated, setLastUpdated] = useState(null);
+
+  const sourceCacheRef = useRef(new Map());
+  const inFlightRef = useRef(false);
+  const lastFetchRef = useRef(0);
 
   // Auto-open detail view when detailId is provided
   useEffect(() => {
@@ -2017,10 +2089,13 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
     return cells;
   }, [calendarMonth]);
 
-  const fetchArtistsData = async () => {
+  const fetchArtistsData = useCallback(async () => {
+    if (inFlightRef.current) return
+    inFlightRef.current = true;
     setIsLoading(true);
     setFetchError(false);
     setFailedSources([]);
+    lastFetchRef.current = Date.now();
 
     try {
       const res = await fetch(PROXY_BATCH_URL, {
@@ -2037,91 +2112,111 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
       if (!res.ok) throw new Error(`Proxy batch HTTP error! status: ${res.status}`);
       const resultMap = await res.json();
 
-      const failed = Object.entries(resultMap)
-        .filter(([, r]) => !r.ok)
-        .map(([url]) => url);
-      setFailedSources(failed);
+      const merged = [];
+      const seenKeys = new Set();
+      const failed = [];
+      const skipped = [];
 
-      const combinedRawData = Object.values(resultMap)
-        .filter(r => r.ok && r.body)
-        .flatMap(r => {
-          try {
-            const parsed = JSON.parse(r.body);
-            return Array.isArray(parsed) ? parsed : [];
-          } catch {
-            return [];
-          }
-        });
-
-      if (Array.isArray(combinedRawData) && combinedRawData.length > 0) {
-        const formattedData = combinedRawData.map((row, index) => {
-          const getVal = (possibleKeys) => {
-            for (let k of possibleKeys) {
-              const foundKey = Object.keys(row).find(
-                key => key.trim().toLowerCase().replace(/[\s()_-]/g, '') === k.toLowerCase().replace(/[\s()_-]/g, '')
-              );
-              if (foundKey && row[foundKey] !== undefined && row[foundKey] !== '') {
-                return row[foundKey];
-              }
-            }
-            return '';
-          };
-
-          let company = getVal(['entertainment', 'công ty', 'company', 'company name']) || 'Độc lập';
-          let workPhone = getVal(['SĐT liên hệ công việc', 'sdt', 'phone', 'workPhone', 'điện thoại']);
-
-          const phonePattern = /^[\d\s\+\-\(\)]{7,20}$/;
-          if (workPhone && !phonePattern.test(String(workPhone).trim()) && phonePattern.test(String(company).trim())) {
-            const temp = company;
-            company = workPhone;
-            workPhone = temp;
-          }
-
-          return {
-            id: index + 1,
-            cmsIndex: getVal(['CMS Index', 'cmsIndex', 'STT']),
-            name: getVal(['artist name', 'tên nghệ sĩ', 'name', 'artistName', 'Artist Name']) || 'Chưa cập nhật',
-            englishName: getVal(['artist name (EN)', 'tên tiếng anh', 'englishName', 'artistNameEN', 'artist name(EN)']) || getVal(['artist name', 'tên nghệ sĩ']),
-            type: getVal(['type', 'loại', 'phân loại']),
-            artistClass: getVal(['artist class', 'lớp nghệ sĩ']),
-            country: getVal(['country', 'quốc gia']) || 'Việt Nam',
-            company: company,
-            workPhone: workPhone,
-            workEmail: getVal(['email liên hệ công việc', 'email', 'workEmail']),
-            managerNote: getVal(['ghi chú về Công Ty Quản Lý', 'note', 'ghi chú']),
-            debutYear: getVal(['debut year', 'năm ra mắt', 'debut']),
-            birthday: getVal(['birthday', 'ngày tháng năm sinh', 'sinh nhật']),
-            bio: getVal(['artist information', 'thông tin giới thiệu nghệ sĩ', 'bio', 'giới thiệu']) || 'Chưa có thông tin giới thiệu.',
-            instagram: getVal(['instagram', 'ig']),
-            facebook: getVal(['facebook', 'fb']),
-            twitter: getVal(['twitter', 'x']),
-            tiktok: getVal(['tiktok']),
-            youtube: getVal(['youtube', 'yt']),
-            threads: getVal(['threads']),
-            avatar: getVal(['avatar', 'ảnh', 'image']) || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=500&q=80'
-          };
-        });
-        setArtists(formattedData);
-        const successCount = Object.values(resultMap).filter(r => r.ok).length;
-        console.log(`✅ Đã tải ${formattedData.length} nghệ sĩ từ ${successCount}/${GOOGLE_SHEET_APIS.length} nguồn`);
-        if (failed.length > 0) {
-          console.warn(`❌ ${failed.length} nguồn fail:`, failed);
+      const addRows = (rows) => {
+        for (const artist of rows) {
+          if (seenKeys.has(artist._key)) continue;
+          seenKeys.add(artist._key);
+          merged.push(artist);
         }
-      } else {
-        setFetchError(true);
-        console.error('❌ Không có dữ liệu nào từ tất cả các nguồn API');
+      };
+
+      for (const [url, result] of Object.entries(resultMap)) {
+        const cachedRows = sourceCacheRef.current.get(url);
+
+        if (!result.ok || !result.body) {
+          failed.push({ url, error: result.error || 'Không có phản hồi' });
+          if (cachedRows) addRows(cachedRows);
+          continue;
+        }
+
+        let parsed;
+        try {
+          parsed = JSON.parse(result.body);
+        } catch {
+          failed.push({ url, error: 'Phản hồi không phải JSON' });
+          if (cachedRows) addRows(cachedRows);
+          continue;
+        }
+
+        let rawRows = null;
+        if (Array.isArray(parsed)) rawRows = parsed;
+        else if (parsed && Array.isArray(parsed.data)) rawRows = parsed.data;
+        else if (parsed && Array.isArray(parsed.rows)) rawRows = parsed.rows;
+
+        if (!rawRows || rawRows.length === 0) continue;
+
+        if (!hasArtistColumn(rawRows)) {
+          skipped.push({ url, reason: 'Không phải danh sách nghệ sĩ' });
+          console.info(`ℹ️ Bỏ qua nguồn không phải danh sách nghệ sĩ: ${url.slice(-12)}`);
+          continue;
+        }
+
+        const rows = formatArtistRows(rawRows);
+        if (rows.length === 0) {
+          failed.push({ url, error: 'Không có nghệ sĩ hợp lệ' });
+          if (cachedRows) addRows(cachedRows);
+          continue;
+        }
+
+        sourceCacheRef.current.set(url, rows);
+        addRows(rows);
       }
+
+      if (merged.length === 0) {
+        setFetchError(true);
+        console.error('❌ Không có dữ liệu nghệ sĩ nào từ các nguồn');
+      } else {
+        const finalized = merged.map((artist, index) => ({ ...artist, id: index + 1 }));
+        setArtists(finalized);
+        setLastUpdated(new Date());
+        setSelectedItem((prev) => {
+          if (!prev?._key) return prev;
+          return finalized.find((artist) => artist._key === prev._key) ?? prev;
+        });
+        if (failed.length > 0) {
+          console.warn(`❌ ${failed.length}/${GOOGLE_SHEET_APIS.length} nguồn fail:`, failed);
+        }
+      }
+
+      setFailedSources(failed);
+      setSkippedSources(skipped);
     } catch (err) {
       console.error('Lỗi khi tải dữ liệu:', err);
       setFetchError(true);
     } finally {
       setIsLoading(false);
+      inFlightRef.current = false;
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchArtistsData();
-  }, []);
+  }, [fetchArtistsData]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible' && !inFlightRef.current) {
+        fetchArtistsData();
+      }
+    }, AUTO_REFRESH_MS);
+    return () => clearInterval(interval);
+  }, [fetchArtistsData]);
+
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (inFlightRef.current) return;
+      if (Date.now() - lastFetchRef.current < REFRESH_ON_FOCUS_MS) return;
+      fetchArtistsData();
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [fetchArtistsData]);
 
   const searchResults = useMemo(() => {
     if (!searchTerm.trim() || searchType === 'status') return [];
@@ -2353,6 +2448,11 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
         <div>
           <h1>TRA CỨU THÔNG TIN NGHỆ SĨ</h1>
           <p>Tìm kiếm và tra cứu thông tin các nghệ sĩ từ hệ thống Google Sheets</p>
+          <p style={{ fontSize: 12, color: 'var(--text)', marginTop: 4 }}>
+            {lastUpdated ? `Đã cập nhật ${formatNoteDateTime(lastUpdated)} • ${artists.length} nghệ sĩ` : 'Đang tải dữ liệu...'}
+            {failedSources.length > 0 && ` • ⚠️ ${failedSources.length}/${GOOGLE_SHEET_APIS.length} nguồn không tải được`}
+            {skippedSources.length > 0 && ` • ℹ️ ${skippedSources.length} nguồn không phải danh sách nghệ sĩ`}
+          </p>
         </div>
         <button 
           type="button" 
@@ -2361,17 +2461,42 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
           disabled={isLoading}
           style={{ whiteSpace: 'nowrap', height: 'fit-content', alignSelf: 'center' }}
         >
-          {isLoading ? '⏳ Đang tải...' : failedSources.length > 0 ? `🔄 Tải lại (${failedSources.length} fail)` : '🔄 Tải lại dữ liệu'}
+          {isLoading ? '⏳ Đang tải...' : failedSources.length > 0 ? `🔄 Tải lại (${failedSources.length} lỗi)` : '🔄 Tải lại dữ liệu'}
         </button>
       </div>
 
       {fetchError && (
         <p className="login-error" style={{ marginBottom: '16px' }}>
-          ⚠️ Đang hiển thị dữ liệu mẫu hoặc gặp sự cố kết nối một số nguồn Google Sheets API (qua proxy backend).
-          {failedSources.length > 0 && (
-            <><br />❌ {failedSources.length}/{GOOGLE_SHEET_APIS.length} nguồn không thể kết nối. Kiểm tra console (F12) để biết chi tiết.</>
-          )}
+          ⚠️ Không tải được dữ liệu mới. {artists.length > 0 ? 'Đang giữ dữ liệu từ lần tải trước;' : ''} dữ liệu có thể không mới nhất.
         </p>
+      )}
+
+      {failedSources.length > 0 && (
+        <div
+          style={{
+            marginBottom: '16px',
+            padding: '12px 14px',
+            borderRadius: 10,
+            background: 'var(--yellow-bg, #fffbeb)',
+            border: '1px solid #f59e0b',
+            color: '#92400e',
+            fontSize: 13,
+          }}
+        >
+          <strong>⚠️ {failedSources.length}/{GOOGLE_SHEET_APIS.length} nguồn Google Sheets không truy cập được.</strong>{' '}
+          {artists.length > 0
+            ? 'Đang giữ dữ liệu mới nhất từ các nguồn thành công và cache các nguồn lỗi. Nghệ sĩ mới ở những nguồn lỗi có thể chưa xuất hiện.'
+            : 'Chưa có dữ liệu nghệ sĩ để hiển thị.'}
+          <button
+            type="button"
+            className="btn btn-outline"
+            style={{ marginLeft: 8, padding: '2px 8px', fontSize: 11 }}
+            onClick={fetchArtistsData}
+            disabled={isLoading}
+          >
+            {isLoading ? 'Đang tải...' : 'Thử lại'}
+          </button>
+        </div>
       )}
 
       <div className="filters-bar artist-filters" style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -2912,6 +3037,17 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
           <div className="table-wrapper" style={{ padding: '40px', textAlign: 'center', color: 'var(--text)' }}>
             Đang đồng bộ dữ liệu từ Google Sheets...
           </div>
+        ) : artists.length === 0 ? (
+          <div className="table-wrapper" style={{ padding: '60px 20px', textAlign: 'center' }}>
+            <div style={{ fontSize: '32px', marginBottom: '10px' }}>🎤</div>
+            <h3 style={{ fontSize: '16px', color: 'var(--text-h)', marginBottom: '6px' }}>Chưa có dữ liệu nghệ sĩ</h3>
+            <p style={{ fontSize: '13px', color: 'var(--text)' }}>
+              Không tải được dữ liệu từ Google Sheets. Kiểm tra kết nối rồi thử tải lại.
+            </p>
+            <button type="button" className="btn btn-outline" style={{ marginTop: 12 }} onClick={fetchArtistsData} disabled={isLoading}>
+              {isLoading ? '⏳ Đang tải...' : '🔄 Tải lại dữ liệu'}
+            </button>
+          </div>
         ) : !searchTerm.trim() ? (
           <div className="table-wrapper" style={{ padding: '60px 20px', textAlign: 'center' }}>
             <div style={{ fontSize: '32px', marginBottom: '10px' }}>✨</div>
@@ -2927,7 +3063,7 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
             {searchResults.map(artist => (
               <div 
                 className="stat-card" 
-                key={artist.id} 
+                key={artist._key || artist.id} 
                 onClick={() => setSelectedItem(artist)}
                 style={{ background: artistsWithNotes[artist.name]?.hasAuthorized ? 'var(--green-bg)' : artistsWithNotes[artist.name]?.hasAny ? 'var(--yellow-bg)' : 'var(--panel)', border: '1px solid var(--border)', borderRadius: '14px', padding: '16px', cursor: 'pointer', boxShadow: 'var(--shadow)', display: 'flex', flexDirection: 'column', gap: '10px' }}
               >
@@ -2958,7 +3094,7 @@ export default function ArtistLookupView({ canEdit = false, detailId = null, det
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '12px' }}>
                   {groupedByCompany[compName].map(artist => (
                     <div 
-                      key={artist.id} 
+                      key={artist._key || artist.id} 
                       onClick={() => setSelectedItem(artist)}
                       style={{ background: artistsWithNotes[artist.name]?.hasAuthorized ? 'var(--green-bg)' : artistsWithNotes[artist.name]?.hasAny ? 'var(--yellow-bg)' : 'var(--bg)', border: '1px solid var(--border)', borderRadius: '10px', padding: '12px', cursor: 'pointer', display: 'flex', gap: '10px', alignItems: 'center' }}
                     >

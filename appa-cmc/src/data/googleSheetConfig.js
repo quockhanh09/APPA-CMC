@@ -5,7 +5,7 @@ export const GOOGLE_SHEET_APIS = [
   'https://script.google.com/macros/s/AKfycby5_O7yixH_y_S_ObbLatUYnpL869GOtbJRjA8EaKGz7Z_DcbbBunr9q2IRzooukyt2TA/exec', // Metadata_B
   'https://script.google.com/macros/s/AKfycbzhFdiBTrh5V4QjNboY5yEJpUdRymnGJKihiaeVV6ZvtJsaFdSJZgwtOBs7MZbZP050PA/exec', // Metadata_C
   'https://script.google.com/macros/s/AKfycbxcOfnCA_DR_6YLdn4b4OQimOW7h0A9Knt2rEQ0NEyVHBtHGczBJu3jOW744UGF8SPvoQ/exec', // Metadata_D
-  'https://script.google.com/macros/s/AKfycbwoAxG8_4t5jEe2wXlPsZnaGxCFlLaTv3FSWDrrqRHDTJD0J-sCnCFRQWksLDMKc3LgzA/exec', // Metadata_Đ
+  'https://script.google.com/macros/s/AKfycbxVrr7lnuogvheujjfP-E5-nsNFFcIUXIHCrhUaEPoKR4vb3GinnKB1cAnnimM4Ii9UxA/exec', // Metadata_Đ
   'https://script.google.com/macros/s/AKfycbzE88KOIWbOl9aEmhfAaOGPlFJEpHR8haNfTzjv7dRUgqcAGK6lAzHyFYG29it7oTP2/exec',// Metadata_E F G
   'https://script.google.com/macros/s/AKfycbzKnFzWz2jIIKlLl7-rIPiCf8DqOOXFyze2DN_01kQ1XKQ2utDUxAb47trdb_oIJe-P/exec', // Metadata_H
   'https://script.google.com/macros/s/AKfycbx3hZU7xmWkSc51qYrr_BQ23FxkYlcCmZse7xeHEDK69BQFQcRLZTM5iik2dFpyob9b/exec', // Metadata_I+J
@@ -28,7 +28,7 @@ export const PROXY_BATCH_URL =
 
 // Cấu hình fetch
 export const PROXY_CONFIG = {
-  concurrency: 18, // fetch đồng thời tối đa 11 URL
-  timeoutMs: 30000, // timeout 30s mỗi URL
-  maxRetries:18, // retry 11 lần nếu fail
+  concurrency: 18,
+  timeoutMs: 20000,
+  maxRetries: 2,
 };
